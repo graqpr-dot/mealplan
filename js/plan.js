@@ -236,23 +236,6 @@ function renderGrid() {
   });
 }
 
-  grid.querySelectorAll('.meal-add').forEach(btn => {
-    btn.addEventListener('click', () => openPositionForm(null, btn.dataset.day, btn.dataset.meal));
-  });
-  grid.querySelectorAll('.position').forEach(el => {
-    el.querySelector('.position-main').addEventListener('click', () => {
-      openPositionForm(el.dataset.id);
-    });
-  });
-  grid.querySelectorAll('.position-toggle input').forEach(input => {
-    input.addEventListener('change', e => {
-      const id = e.target.closest('.position').dataset.id;
-      updatePlanPosition(id, { enabled: e.target.checked });
-      renderGrid();
-    });
-  });
-}
-
 function openPositionForm(id, presetDay, presetMeal) {
   const isNew = !id;
   let position;
