@@ -205,11 +205,12 @@ function renderList() {
   `;
 
   // Обработчики
+    // Обработчики
   listEl.querySelectorAll('.bought-check').forEach(cb => {
+    cb.addEventListener('click', e => e.stopPropagation());
     cb.addEventListener('change', e => {
       const slug = e.target.closest('.shopping-row').dataset.slug;
       setBought(week, slug, e.target.checked);
-      // если отмечаем куплено — снимаем «есть дома»
       if (e.target.checked) setAtHome(slug, false);
       renderList();
     });
@@ -228,14 +229,15 @@ function renderList() {
   });
 
   listEl.querySelectorAll('.row-main').forEach(main => {
-    main.addEventListener('click', () => {
+    main.addEventListener('click', (e) => {
+      if (e.target.closest('.bought-check')) return;
+      if (e.target.closest('.athome-btn')) return;
       const slug = main.closest('.shopping-row').dataset.slug;
       if (uiState.expanded.has(slug)) uiState.expanded.delete(slug);
       else uiState.expanded.add(slug);
       renderList();
     });
   });
-}
 
 function renderRow(e, week, purchases, _ignored) {
   const { product, qty, sources } = e;
