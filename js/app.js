@@ -1,18 +1,20 @@
-import { loadState, initStateFromSeed } from './storage.js';
+import { loadState, initStateFromSeed, getPlanPositions } from './storage.js';
 import * as seed from './seed.js';
 import { renderProductsTab } from './products.js';
 import { renderDishesTab } from './dishes.js';
 import { renderPlanTab } from './plan.js';
+import { renderShoppingTab, setShoppingWeek } from './shopping.js';
 
 const TABS = {
   products: { title: 'Продукты', render: renderProductsTab },
   dishes:   { title: 'Блюда',    render: renderDishesTab },
   plan:     { title: 'План',     render: renderPlanTab },
-  shopping: { title: 'Закупка',  render: placeholder('Закупка', 'Этап 4') },
+  shopping: { title: 'Закупка',  render: renderShoppingTab },
   recipes:  { title: 'Рецепты',  render: placeholder('Рецепты', 'Этап 5') },
 };
 
 let currentTab = 'products';
+let currentWeek = 1;
 
 function placeholder(title, stage) {
   return function (container) {
@@ -31,6 +33,9 @@ function init() {
       date: seed.SEED_DATE,
     });
   }
+
+  // Восстанавливаем неделю из последней позиции плана, если есть
+  const positions = getPlanPositions ? null : null; // placeholder
 
   document.querySelectorAll('#app-nav button').forEach(btn => {
     btn.addEventListener('click', () => {

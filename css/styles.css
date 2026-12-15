@@ -75,3 +75,34 @@ body { min-height: 100vh; display: flex; flex-direction: column; }
 .position-disabled .position-title,
 .position-disabled .position-sub { opacity: 0.5; text-decoration: line-through; }
 .day-nutrition { text-align: right; }
+/* ===== Закупка ===== */
+.shopping-header { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 12px; }
+.shopping-summary { font-size: 14px; margin-bottom: 8px; }
+.shopping-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.shopping-category { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 12px; overflow: hidden; }
+.shopping-category-title { padding: 10px 14px; font-weight: 600; background: #f9fafb; border-bottom: 1px solid var(--border); }
+.shopping-subsection { border-top: 1px solid var(--border); }
+.shopping-subsection:first-of-type { border-top: none; }
+.shopping-subtitle { padding: 8px 14px 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+.shopping-row { padding: 8px 14px; border-top: 1px dashed var(--border); }
+.shopping-row:first-of-type { border-top: none; }
+.row-main-wrap { display: flex; align-items: center; gap: 8px; }
+.row-main { display: flex; align-items: center; gap: 10px; flex: 1; cursor: pointer; min-width: 0; }
+.row-main input[type="checkbox"] { width: 20px; height: 20px; cursor: pointer; flex-shrink: 0; }
+.row-title-wrap { flex: 1; min-width: 0; }
+.row-title { font-weight: 500; font-size: 14px; }
+.row-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.row-price { font-weight: 600; font-size: 14px; white-space: nowrap; }
+.row-noprice { color: var(--muted); font-weight: 400; font-size: 12px; }
+.athome-btn { background: none; border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; font-size: 14px; cursor: pointer; opacity: 0.4; flex-shrink: 0; }
+.athome-btn.active { opacity: 1; background: #fef3c7; border-color: var(--warn); }
+.row-bought .row-title,
+.row-bought .row-sub,
+.row-bought .row-price { opacity: 0.5; text-decoration: line-through; }
+.row-athome .row-title,
+.row-athome .row-sub { opacity: 0.6; }
+.athome-badge { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #fef3c7; color: var(--warn); margin-left: 4px; }
+.row-expand { margin-top: 8px; padding-left: 30px; border-top: 1px dashed var(--border); padding-top: 8px; }
+.src-row { font-size: 12px; color: var(--muted); padding: 2px 0; }
+.shopping-total { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-top: 12px; }
+.shopping-total-sum { font-size: 16px; }

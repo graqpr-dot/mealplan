@@ -161,3 +161,37 @@ export function setPeople(n) {
 export function generatePlanId() {
   return 'p-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
 }
+// ============ Закупка ============
+
+export function getPurchases(week) {
+  if (!state.purchases) state.purchases = {};
+  if (!state.purchases[week]) state.purchases[week] = {};
+  return state.purchases[week];
+}
+
+export function setBought(week, productSlug, bought) {
+  if (!state.purchases) state.purchases = {};
+  if (!state.purchases[week]) state.purchases[week] = {};
+  if (!state.purchases[week][productSlug]) state.purchases[week][productSlug] = {};
+  state.purchases[week][productSlug].bought = !!bought;
+  saveState();
+}
+
+export function resetBought(week) {
+  if (!state.purchases) return;
+  state.purchases[week] = {};
+  saveState();
+}
+
+export function setAtHome(slug, value) {
+  const p = state.products.find(x => x.slug === slug);
+  if (!p) return false;
+  p.atHome = !!value;
+  saveState();
+  return true;
+}
+
+export function resetAtHome() {
+  state.products.forEach(p => { p.atHome = false; });
+  saveState();
+}
