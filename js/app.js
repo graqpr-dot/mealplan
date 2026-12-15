@@ -1,10 +1,11 @@
 import { loadState, initStateFromSeed } from './storage.js';
 import * as seed from './seed.js';
 import { renderProductsTab } from './products.js';
+import { renderDishesTab } from './dishes.js';
 
 const TABS = {
   products: { title: 'Продукты', render: renderProductsTab },
-  dishes:   { title: 'Блюда',    render: placeholder('Блюда', 'Этап 2') },
+  dishes:   { title: 'Блюда',    render: renderDishesTab },
   plan:     { title: 'План',     render: placeholder('План', 'Этап 3') },
   shopping: { title: 'Закупка',  render: placeholder('Закупка', 'Этап 4') },
   recipes:  { title: 'Рецепты',  render: placeholder('Рецепты', 'Этап 5') },
@@ -21,12 +22,13 @@ function placeholder(title, stage) {
 function init() {
   let state = loadState();
   if (!state) {
-    state = initStateFromSeed({
-      categories: seed.SEED_CATEGORIES,
-      products: seed.SEED_PRODUCTS,
-      version: seed.SEED_VERSION,
-      date: seed.SEED_DATE,
-    });
+  state = initStateFromSeed({
+   categories: seed.SEED_CATEGORIES,
+   products: seed.SEED_PRODUCTS,
+   dishes: seed.SEED_DISHES,
+   version: seed.SEED_VERSION,
+   date: seed.SEED_DATE,
+});
   }
 
   document.querySelectorAll('#app-nav button').forEach(btn => {

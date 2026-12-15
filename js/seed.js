@@ -61,3 +61,67 @@ export const SEED_PRODUCTS = [
   { slug: 'banana', name: 'Банан', category: 'other', unit: 'шт', price: 15, perishable: true,
     aliases: ['банан', 'бананы'], kcal100: 90, protein100: 1.5, fat100: 0.2, carbs100: 22, pieceWeight: 120 },
 ];
+export const SEED_DISHES = [
+  {
+    slug: 'kuritsa-zapechen',
+    name: 'Запечённая курица с овощами',
+    type: 'ужин',
+    baseServings: 3,
+    ingredients: [
+      { product: 'chicken', qty: 233, unit: 'г' },
+      { product: 'carrot',  qty: 50,  unit: 'г' },
+      { product: 'onion',   qty: 33,  unit: 'г' },
+      { product: 'cabbage', qty: 67,  unit: 'г' },
+      { product: 'oil',     qty: 5,   unit: 'г' },
+    ],
+  },
+  {
+    slug: 'grechka-kuritsa',
+    name: 'Гречка с курицей',
+    type: 'обед',
+    baseServings: 2,
+    ingredients: [
+      { product: 'chicken',   qty: 150, unit: 'г' },
+      { product: 'buckwheat', qty: 80,  unit: 'г' },
+      { product: 'carrot',    qty: 40,  unit: 'г' },
+      { product: 'onion',     qty: 30,  unit: 'г' },
+      { product: 'oil',       qty: 8,   unit: 'г' },
+    ],
+  },
+  {
+    slug: 'ovsyanka-banan',
+    name: 'Овсянка с бананом',
+    type: 'завтрак',
+    baseServings: 1,
+    ingredients: [
+      { product: 'oats',   qty: 60,  unit: 'г' },
+      { product: 'milk',   qty: 150, unit: 'мл' },
+      { product: 'banana', qty: 1,   unit: 'шт' },
+    ],
+  },
+  {
+    slug: 'tvorozhnaya-zapekanka',
+    name: 'Творожная запеканка',
+    type: 'сладкое',
+    baseServings: 4,
+    ingredients: [
+      { product: 'cottage', qty: 100, unit: 'г' },
+      { product: 'eggs',    qty: 0.5, unit: 'шт' },
+      { product: 'flour',   qty: 15,  unit: 'г' },
+      { product: 'sugar',   qty: 15,  unit: 'г' },
+    ],
+  },
+  {
+    slug: 'ris-ovoshchi',
+    name: 'Рис с овощами',
+    type: 'обед',
+    baseServings: 2,
+    ingredients: [
+      { product: 'rice',   qty: 80, unit: 'г' },
+      { product: 'carrot', qty: 50, unit: 'г' },
+      { product: 'onion',  qty: 40, unit: 'г' },
+      { product: 'pepper', qty: 50, unit: 'г' },
+      { product: 'oil',    qty: 10, unit: 'г' },
+    ],
+  },
+];

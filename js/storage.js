@@ -28,7 +28,18 @@ export function initStateFromSeed(seed) {
       source: 'seed',
       seedSnapshot: { ...p },
     })),
-    dishes: [],
+    dishes: (seed.dishes || []).map(d => ({
+      ...d,
+      source: 'seed',
+      useManualKcal: false,
+      useManualMacros: false,
+      manualKcal: null,
+      manualProtein: null,
+      manualFat: null,
+      manualCarbs: null,
+      manualNote: '',
+      seedSnapshot: { ...d },
+    })),
     plan: [],
     purchases: {},
     settings: {
@@ -88,3 +99,24 @@ export function uniqueSlug(base, existing) {
 }
 
 export function getSchemaVersion() { return SCHEMA_VERSION; }
+export function getDishes() { return state.dishes || []; }
+export function getDish(slug) { return (state.dishes || []).find(d => d.slug === slug); }
+
+export function addDish(dish) {
+  if (!state.dishes) state.dishes = [];
+  state.dishes.push(dish);
+  saveState();
+}
+
+export function updateDish(slug, patch) {
+  const idx = (state.dishes || []).findIndex(d => d.slug === slug);
+  if (idx === -1) return false;
+  state.dishes[idx] = { ...state.dishes[idx], ...patch };
+  saveState();
+  return true;
+}
+
+export function deleteDish(slug) {
+  state.dishes = (state.dishes || []).filter(d => d.slug !== slug);
+  saveState();
+}
