@@ -199,8 +199,9 @@ function openDishForm(slug) {
       <div class="form-row">
         <label>Исходное число порций</label>
         <input id="d-base" class="input" type="number" step="1" min="1"
-               value="${dish.baseServings ?? 1}">
-      </div>
+         value="${dish.baseServings ?? 1}">
+      <div class="muted" style="font-size:12px">Состав уже на 1 порцию. Поле справочное — пригодится при импорте рецепта.</div>
+</div>
     </div>
 
     <div class="form-section-title">Состав на 1 порцию</div>

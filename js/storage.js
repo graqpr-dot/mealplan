@@ -120,3 +120,44 @@ export function deleteDish(slug) {
   state.dishes = (state.dishes || []).filter(d => d.slug !== slug);
   saveState();
 }
+export function getPlanPositions(week) {
+  return (state.plan || []).filter(p => p.week === week);
+}
+
+export function addPlanPosition(pos) {
+  if (!state.plan) state.plan = [];
+  state.plan.push(pos);
+  saveState();
+}
+
+export function updatePlanPosition(id, patch) {
+  const idx = (state.plan || []).findIndex(p => p.id === id);
+  if (idx === -1) return false;
+  state.plan[idx] = { ...state.plan[idx], ...patch };
+  saveState();
+  return true;
+}
+
+export function deletePlanPosition(id) {
+  state.plan = (state.plan || []).filter(p => p.id !== id);
+  saveState();
+}
+
+export function clearWeekPlan(week) {
+  state.plan = (state.plan || []).filter(p => p.week !== week);
+  saveState();
+}
+
+export function getPeople() {
+  return state.settings?.people || 2;
+}
+
+export function setPeople(n) {
+  if (!state.settings) state.settings = {};
+  state.settings.people = n;
+  saveState();
+}
+
+export function generatePlanId() {
+  return 'p-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+}
