@@ -238,7 +238,7 @@ function renderList() {
       renderList();
     });
   });
-
+}
 function renderRow(e, week, purchases, _ignored) {
   const { product, qty, sources } = e;
   const bought = !!(purchases[product.slug]?.bought);
