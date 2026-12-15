@@ -180,23 +180,6 @@ function renderPosition(p) {
     </div>
   `;
 }
-
-  const servingsText = `${p.servings} ${plural(p.servings, 'порция', 'порции', 'порций')}`;
-  const disabledClass = p.enabled ? '' : 'position-disabled';
-
-  return `
-    <div class="position ${disabledClass}" data-id="${p.id}">
-      <div class="position-main">
-        <div class="position-title">${escapeHtml(dishName)}</div>
-        <div class="position-sub">${servingsText}${nutritionText ? ' · ' + nutritionText : ''}</div>
-      </div>
-      <label class="position-toggle">
-        <input type="checkbox" ${p.enabled ? 'checked' : ''}>
-      </label>
-    </div>
-  `;
-}
-
 function renderGrid() {
   const grid = document.getElementById('plan-grid');
   if (!grid) return;
