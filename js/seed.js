@@ -4,13 +4,14 @@ export const SEED_DATE = '2026-12-15';
 export const SEED_CATEGORIES = [
   { slug: 'meat_fish',  name: 'Мясо / рыба',       order: 1 },
   { slug: 'vegetables', name: 'Овощи',             order: 2 },
+  { slug: 'fruits',     name: 'Фрукты',            order: 2.5 },
   { slug: 'grains',     name: 'Крупы и макароны',  order: 3 },
   { slug: 'dairy',      name: 'Молочное',          order: 4 },
   { slug: 'grocery',    name: 'Бакалея',           order: 5 },
   { slug: 'spices',     name: 'Специи и приправы', order: 6 },
   { slug: 'frozen',     name: 'Заморозка',         order: 7 },
   { slug: 'other',      name: 'Прочее',            order: 8 },
-];
+];;
 
 export const SEED_PRODUCTS = [
   { slug: 'chicken', name: 'Курица', category: 'meat_fish', unit: 'кг', price: 400, perishable: true,
@@ -58,8 +59,14 @@ export const SEED_PRODUCTS = [
     aliases: ['сахар', 'сахарный песок'], kcal100: 400, protein100: 0, fat100: 0, carbs100: 100 },
   { slug: 'salt', name: 'Соль', category: 'spices', unit: 'кг', price: 20, perishable: false,
     aliases: ['соль'], kcal100: 0, protein100: 0, fat100: 0, carbs100: 0 },
-  { slug: 'banana', name: 'Банан', category: 'other', unit: 'шт', price: 15, perishable: true,
+  { slug: 'banana', name: 'Банан', category: 'fruits', unit: 'шт', price: 15, perishable: true,
     aliases: ['банан', 'бананы'], kcal100: 90, protein100: 1.5, fat100: 0.2, carbs100: 22, pieceWeight: 120 },
+  { slug: 'apple', name: 'Яблоко', category: 'fruits', unit: 'кг', price: 100, perishable: true,
+    aliases: ['яблоко', 'яблоки', 'яблок'], kcal100: 52, protein100: 0.3, fat100: 0.2, carbs100: 14 },
+  { slug: 'orange', name: 'Апельсин', category: 'fruits', unit: 'кг', price: 150, perishable: true,
+    aliases: ['апельсин', 'апельсины', 'цитрус'], kcal100: 47, protein100: 0.9, fat100: 0.1, carbs100: 12 },
+  { slug: 'lemon', name: 'Лимон', category: 'fruits', unit: 'шт', price: 20, perishable: true,
+    aliases: ['лимон'], kcal100: 34, protein100: 0.9, fat100: 0.1, carbs100: 3, pieceWeight: 100 },
 ];
 export const SEED_DISHES = [
   {

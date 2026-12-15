@@ -14,8 +14,16 @@ export function saveState() {
 export function loadState() {
   const raw = localStorage.getItem(STORAGE_KEY);
   if (!raw) return null;
-  try { state = JSON.parse(raw); return state; }
-  catch (e) { console.error('load failed', e); return null; }
+  try {
+    state = JSON.parse(raw);
+    if (!state.categories) state.categories = [];
+    if (!state.products) state.products = [];
+    if (!state.dishes) state.dishes = [];
+    if (!state.plan) state.plan = [];
+    if (!state.purchases) state.purchases = {};
+    migrateSeed(state);
+    return state;
+  } catch (e) { console.error('load failed', e); return null; }
 }
 
 export function initStateFromSeed(seed) {
@@ -194,4 +202,42 @@ export function setAtHome(slug, value) {
 export function resetAtHome() {
   state.products.forEach(p => { p.atHome = false; });
   saveState();
+}
+function migrateSeed(s) {
+  let changed = false;
+
+  // 1. Категория «Фрукты»
+  if (!s.categories.some(c => c.slug === 'fruits')) {
+    s.categories.push({ slug: 'fruits', name: 'Фрукты', order: 2.5 });
+    changed = true;
+  }
+
+  // 2. Банан: перенести из other в fruits, если пользователь не менял
+  const banana = s.products.find(p => p.slug === 'banana');
+  if (banana && banana.category === 'other' && banana.source === 'seed') {
+    banana.category = 'fruits';
+    if (banana.seedSnapshot) banana.seedSnapshot.category = 'fruits';
+    changed = true;
+  }
+
+  // 3. Новые фрукты
+  const newFruits = [
+    { slug: 'apple', name: 'Яблоко', category: 'fruits', unit: 'кг', price: 100, perishable: true,
+      aliases: ['яблоко', 'яблоки', 'яблок'], kcal100: 52, protein100: 0.3, fat100: 0.2, carbs100: 14 },
+    { slug: 'orange', name: 'Апельсин', category: 'fruits', unit: 'кг', price: 150, perishable: true,
+      aliases: ['апельсин', 'апельсины', 'цитрус'], kcal100: 47, protein100: 0.9, fat100: 0.1, carbs100: 12 },
+    { slug: 'lemon', name: 'Лимон', category: 'fruits', unit: 'шт', price: 20, perishable: true,
+      aliases: ['лимон'], kcal100: 34, protein100: 0.9, fat100: 0.1, carbs100: 3, pieceWeight: 100 },
+  ];
+  newFruits.forEach(nf => {
+    if (!s.products.some(p => p.slug === nf.slug)) {
+      s.products.push({
+        ...nf, atHome: false, source: 'seed', seedSnapshot: { ...nf },
+      });
+      changed = true;
+    }
+  });
+
+  if (changed) saveState();
+  return changed;
 }
