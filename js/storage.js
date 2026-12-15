@@ -1,0 +1,90 @@
+const STORAGE_KEY = 'mealplan_state_v1';
+const SCHEMA_VERSION = '1.0.0';
+
+let state = null;
+
+export function getState() { return state; }
+
+export function saveState() {
+  if (!state) return;
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch (e) { console.error('save failed', e); }
+}
+
+export function loadState() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) return null;
+  try { state = JSON.parse(raw); return state; }
+  catch (e) { console.error('load failed', e); return null; }
+}
+
+export function initStateFromSeed(seed) {
+  state = {
+    schemaVersion: SCHEMA_VERSION,
+    categories: seed.categories.map(c => ({ ...c })),
+    products: seed.products.map(p => ({
+      ...p,
+      atHome: false,
+      source: 'seed',
+      seedSnapshot: { ...p },
+    })),
+    dishes: [],
+    plan: [],
+    purchases: {},
+    settings: {
+      people: 2,
+      defaultUnit: 'кг',
+      checkUpdates: true,
+      seedVersion: seed.version,
+      seedDate: seed.date,
+    },
+  };
+  saveState();
+  return state;
+}
+
+export function getCategories() { return state.categories; }
+export function getCategory(slug) { return state.categories.find(c => c.slug === slug); }
+export function getProducts() { return state.products; }
+export function getProduct(slug) { return state.products.find(p => p.slug === slug); }
+
+export function addProduct(product) {
+  state.products.push(product);
+  saveState();
+}
+
+export function updateProduct(slug, patch) {
+  const idx = state.products.findIndex(p => p.slug === slug);
+  if (idx === -1) return false;
+  state.products[idx] = { ...state.products[idx], ...patch };
+  saveState();
+  return true;
+}
+
+export function deleteProduct(slug) {
+  state.products = state.products.filter(p => p.slug !== slug);
+  Object.keys(state.purchases || {}).forEach(w => {
+    if (state.purchases[w]) delete state.purchases[w][slug];
+  });
+  saveState();
+}
+
+export function slugify(str) {
+  const map = {
+    'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'yo','ж':'zh','з':'z',
+    'и':'i','й':'y','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r',
+    'с':'s','т':'t','у':'u','ф':'f','х':'h','ц':'ts','ч':'ch','ш':'sh','щ':'sch',
+    'ъ':'','ы':'y','ь':'','э':'e','ю':'yu','я':'ya',
+  };
+  return str.toLowerCase().split('').map(c => map[c] ?? c).join('')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item';
+}
+
+export function uniqueSlug(base, existing) {
+  let slug = base;
+  let i = 2;
+  while (existing.includes(slug)) { slug = base + '-' + i; i++; }
+  return slug;
+}
+
+export function getSchemaVersion() { return SCHEMA_VERSION; }

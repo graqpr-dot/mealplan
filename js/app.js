@@ -1,0 +1,59 @@
+import { loadState, initStateFromSeed } from './storage.js';
+import * as seed from './seed.js';
+import { renderProductsTab } from './products.js';
+
+const TABS = {
+  products: { title: 'Продукты', render: renderProductsTab },
+  dishes:   { title: 'Блюда',    render: placeholder('Блюда', 'Этап 2') },
+  plan:     { title: 'План',     render: placeholder('План', 'Этап 3') },
+  shopping: { title: 'Закупка',  render: placeholder('Закупка', 'Этап 4') },
+  recipes:  { title: 'Рецепты',  render: placeholder('Рецепты', 'Этап 5') },
+};
+
+let currentTab = 'products';
+
+function placeholder(title, stage) {
+  return function (container) {
+    container.innerHTML = `<div class="empty"><div>${title}</div><div class="muted">${stage} — будет реализовано позже</div></div>`;
+  };
+}
+
+function init() {
+  let state = loadState();
+  if (!state) {
+    state = initStateFromSeed({
+      categories: seed.SEED_CATEGORIES,
+      products: seed.SEED_PRODUCTS,
+      version: seed.SEED_VERSION,
+      date: seed.SEED_DATE,
+    });
+  }
+
+  document.querySelectorAll('#app-nav button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const tab = btn.dataset.tab;
+      if (!TABS[tab]) return;
+      currentTab = tab;
+      document.querySelectorAll('#app-nav button').forEach(b =>
+        b.classList.toggle('active', b === btn)
+      );
+      document.getElementById('app-title').textContent = TABS[tab].title;
+      const main = document.getElementById('app-main');
+      main.innerHTML = '';
+      TABS[tab].render(main);
+    });
+  });
+
+  const main = document.getElementById('app-main');
+  TABS[currentTab].render(main);
+  document.getElementById('app-title').textContent = TABS[currentTab].title;
+}
+
+init();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js')
+      .catch(err => console.error('SW registration failed', err));
+  });
+}
