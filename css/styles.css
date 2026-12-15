@@ -74,3 +74,4 @@ body { min-height: 100vh; display: flex; flex-direction: column; }
 .position-toggle input { width: 20px; height: 20px; cursor: pointer; }
 .position-disabled .position-title,
 .position-disabled .position-sub { opacity: 0.5; text-decoration: line-through; }
+.day-nutrition { text-align: right; }

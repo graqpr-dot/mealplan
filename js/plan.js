@@ -73,18 +73,37 @@ function calcDayNutrition(positions) {
   };
 }
 
-function formatDayNutrition(n) {
-  if (!n.hasAny) return '—';
-  const parts = [];
-  parts.push(n.kcal != null ? `≈ ${n.kcal} ккал` : '—');
+function formatDayNutrition(n, people) {
+  if (!n.hasAny) return { main: '—', sub: '' };
+
+  const perKcal = n.kcal != null ? Math.round(n.kcal / people / 10) * 10 : null;
+  const perProtein = n.protein != null ? Math.round(n.protein / people * 10) / 10 : null;
+  const perFat = n.fat != null ? Math.round(n.fat / people * 10) / 10 : null;
+  const perCarbs = n.carbs != null ? Math.round(n.carbs / people * 10) / 10 : null;
+
+  const mainParts = [];
+  mainParts.push(perKcal != null ? `≈ ${perKcal} ккал/чел.` : '—');
   const m = [];
-  if (n.protein != null) m.push(`Б ${n.protein}`);
-  if (n.fat != null) m.push(`Ж ${n.fat}`);
-  if (n.carbs != null) m.push(`У ${n.carbs}`);
-  if (m.length) parts.push(m.join(' · '));
-  let text = parts.join(' · ');
-  if (!n.complete) text += ' (неполные)';
-  return text;
+  if (perProtein != null) m.push(`Б ${perProtein}`);
+  if (perFat != null) m.push(`Ж ${perFat}`);
+  if (perCarbs != null) m.push(`У ${perCarbs}`);
+  if (m.length) mainParts.push(m.join(' · '));
+  let main = mainParts.join(' · ');
+
+  let sub = '';
+  if (people > 1) {
+    const subParts = [];
+    if (n.kcal != null) subParts.push(`всего ≈ ${n.kcal} ккал`);
+    const sm = [];
+    if (n.protein != null) sm.push(`Б ${n.protein}`);
+    if (n.fat != null) sm.push(`Ж ${n.fat}`);
+    if (n.carbs != null) sm.push(`У ${n.carbs}`);
+    if (sm.length) subParts.push(sm.join(' · '));
+    sub = subParts.join(' · ');
+  }
+
+  if (!n.complete) main += ' (неполные)';
+  return { main, sub };
 }
 
 export function renderPlanTab(container) {
@@ -135,19 +154,32 @@ function updateWeekLabel() {
 function renderPosition(p) {
   const dish = getDish(p.dishSlug);
   const dishName = dish ? dish.name : '⚠ Блюдо удалено';
-  const n = dish ? calcPositionNutrition(dish, p.servings) : null;
 
   let nutritionText = '';
-  if (n) {
+  if (dish) {
+    const perServing = calcPositionNutrition(dish, 1);
+    const total = calcPositionNutrition(dish, p.servings);
     const parts = [];
-    if (n.kcal != null) parts.push(`≈ ${n.kcal} ккал`);
-    const m = [];
-    if (n.protein != null) m.push(`Б ${n.protein}`);
-    if (n.fat != null) m.push(`Ж ${n.fat}`);
-    if (n.carbs != null) m.push(`У ${n.carbs}`);
-    if (m.length) parts.push(m.join(' · '));
+    if (perServing.kcal != null) parts.push(`≈ ${perServing.kcal} ккал/порция`);
+    if (p.servings > 1 && total.kcal != null) parts.push(`≈ ${total.kcal} ккал всего`);
     nutritionText = parts.join(' · ');
   }
+
+  const servingsText = `${p.servings} ${plural(p.servings, 'порция', 'порции', 'порций')}`;
+  const disabledClass = p.enabled ? '' : 'position-disabled';
+
+  return `
+    <div class="position ${disabledClass}" data-id="${p.id}">
+      <div class="position-main">
+        <div class="position-title">${escapeHtml(dishName)}</div>
+        <div class="position-sub">${servingsText}${nutritionText ? ' · ' + nutritionText : ''}</div>
+      </div>
+      <label class="position-toggle">
+        <input type="checkbox" ${p.enabled ? 'checked' : ''}>
+      </label>
+    </div>
+  `;
+}
 
   const servingsText = `${p.servings} ${plural(p.servings, 'порция', 'порции', 'порций')}`;
   const disabledClass = p.enabled ? '' : 'position-disabled';
@@ -170,17 +202,21 @@ function renderGrid() {
   if (!grid) return;
 
   const positions = getPlanPositions(uiState.week);
+  const people = getPeople();
 
   grid.innerHTML = DAYS.map(day => {
     const dayPositions = positions.filter(p => p.day === day);
     const dayNutrition = calcDayNutrition(dayPositions);
-    const nutritionText = formatDayNutrition(dayNutrition);
+    const n = formatDayNutrition(dayNutrition, people);
 
     return `
       <div class="day-card">
         <div class="day-header">
           <div class="day-name">${DAY_NAMES[day]}</div>
-          <div class="day-nutrition">${nutritionText}</div>
+          <div class="day-nutrition">
+            <div>${n.main}</div>
+            ${n.sub ? `<div class="muted" style="font-size:11px">${n.sub}</div>` : ''}
+          </div>
         </div>
         ${MEALS.map(meal => {
           const mealPositions = dayPositions.filter(p => p.meal === meal);
@@ -199,6 +235,23 @@ function renderGrid() {
       </div>
     `;
   }).join('');
+
+  grid.querySelectorAll('.meal-add').forEach(btn => {
+    btn.addEventListener('click', () => openPositionForm(null, btn.dataset.day, btn.dataset.meal));
+  });
+  grid.querySelectorAll('.position').forEach(el => {
+    el.querySelector('.position-main').addEventListener('click', () => {
+      openPositionForm(el.dataset.id);
+    });
+  });
+  grid.querySelectorAll('.position-toggle input').forEach(input => {
+    input.addEventListener('change', e => {
+      const id = e.target.closest('.position').dataset.id;
+      updatePlanPosition(id, { enabled: e.target.checked });
+      renderGrid();
+    });
+  });
+}
 
   grid.querySelectorAll('.meal-add').forEach(btn => {
     btn.addEventListener('click', () => openPositionForm(null, btn.dataset.day, btn.dataset.meal));
