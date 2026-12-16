@@ -77,10 +77,11 @@ function calcDayNutrition(positions) {
 function formatDayNutrition(n, people) {
   if (!n.hasAny) return { main: '—', sub: '' };
 
-  const perKcal = n.kcal != null ? Math.round(n.kcal / people / 10) * 10 : null;
-  const perProtein = n.protein != null ? Math.round(n.protein / people * 10) / 10 : null;
-  const perFat = n.fat != null ? Math.round(n.fat / people * 10) / 10 : null;
-  const perCarbs = n.carbs != null ? Math.round(n.carbs / people * 10) / 10 : null;
+  const ppl = people > 0 ? people : 1;
+  const perKcal = n.kcal != null ? Math.round(n.kcal / ppl / 10) * 10 : null;
+  const perProtein = n.protein != null ? Math.round(n.protein / ppl * 10) / 10 : null;
+  const perFat = n.fat != null ? Math.round(n.fat / ppl * 10) / 10 : null;
+  const perCarbs = n.carbs != null ? Math.round(n.carbs / ppl * 10) / 10 : null;
 
   const mainParts = [];
   mainParts.push(perKcal != null ? `≈ ${perKcal} ккал/чел.` : '—');
@@ -92,7 +93,7 @@ function formatDayNutrition(n, people) {
   let main = mainParts.join(' · ');
 
   let sub = '';
-  if (people > 1) {
+  if (ppl > 1) {
     const subParts = [];
     if (n.kcal != null) subParts.push(`всего ≈ ${n.kcal} ккал`);
     const sm = [];
@@ -112,7 +113,7 @@ export function renderPlanTab(container) {
     <div class="toolbar" style="justify-content:space-between;align-items:center">
       <div style="display:flex;gap:6px;align-items:center">
         <button class="btn btn-ghost" id="week-prev">←</button>
-        <span id="week-label" style="font-weight:600;min-width:90px;text-align:center">Неделя ${uiState.week}</span>
+        <span id="week-label" style="font-weight:600;min-width:90px;text-align:center">Неделя ${getCurrentWeek()}</span>
         <button class="btn btn-ghost" id="week-next">→</button>
       </div>
       <div style="display:flex;gap:6px;align-items:center">
@@ -126,7 +127,7 @@ export function renderPlanTab(container) {
     <div id="plan-grid"></div>
   `;
 
-      container.querySelector('#week-prev').addEventListener('click', () => {
+  container.querySelector('#week-prev').addEventListener('click', () => {
     const w = getCurrentWeek();
     if (w > 1) { setCurrentWeek(w - 1); updateWeekLabel(); renderGrid(); }
   });
@@ -148,6 +149,7 @@ export function renderPlanTab(container) {
 
   updateWeekLabel();
   renderGrid();
+}
 
 function updateWeekLabel() {
   const el = document.getElementById('week-label');
@@ -183,6 +185,13 @@ function renderPosition(p) {
     </div>
   `;
 }
+
+function toggleDay(day) {
+  if (uiState.collapsed.has(day)) uiState.collapsed.delete(day);
+  else uiState.collapsed.add(day);
+  renderGrid();
+}
+
 function renderGrid() {
   const grid = document.getElementById('plan-grid');
   if (!grid) return;
@@ -194,34 +203,54 @@ function renderGrid() {
     const dayPositions = positions.filter(p => p.day === day);
     const dayNutrition = calcDayNutrition(dayPositions);
     const n = formatDayNutrition(dayNutrition, people);
+    const isCollapsed = uiState.collapsed.has(day);
 
     return `
-      <div class="day-card">
+      <div class="day-card ${isCollapsed ? 'day-collapsed' : ''}" data-day="${day}">
         <div class="day-header">
-          <div class="day-name">${DAY_NAMES[day]}</div>
+          <div class="day-header-left">
+            <button type="button" class="btn btn-ghost day-collapse-btn" data-day="${day}" title="Свернуть/развернуть">
+              ${isCollapsed ? '▸' : '▾'}
+            </button>
+            <div class="day-name">${DAY_NAMES[day]}</div>
+          </div>
           <div class="day-nutrition">
             <div>${n.main}</div>
             ${n.sub ? `<div class="muted" style="font-size:11px">${n.sub}</div>` : ''}
           </div>
         </div>
-        ${MEALS.map(meal => {
-          const mealPositions = dayPositions.filter(p => p.meal === meal);
-          return `
-            <div class="meal-section">
-              <div class="meal-header">
-                <span class="meal-name">${MEAL_NAMES[meal]}</span>
-                <button class="btn btn-ghost meal-add" data-day="${day}" data-meal="${meal}">+</button>
+        <div class="day-body">
+          ${MEALS.map(meal => {
+            const mealPositions = dayPositions.filter(p => p.meal === meal);
+            return `
+              <div class="meal-section">
+                <div class="meal-header">
+                  <span class="meal-name">${MEAL_NAMES[meal]}</span>
+                  <button class="btn btn-ghost meal-add" data-day="${day}" data-meal="${meal}">+</button>
+                </div>
+                <div class="meal-positions">
+                  ${mealPositions.map(p => renderPosition(p)).join('')}
+                </div>
               </div>
-              <div class="meal-positions">
-                ${mealPositions.map(p => renderPosition(p)).join('')}
-              </div>
-            </div>
-          `;
-        }).join('')}
+            `;
+          }).join('')}
+        </div>
       </div>
     `;
   }).join('');
 
+  grid.querySelectorAll('.day-collapse-btn').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      toggleDay(btn.dataset.day);
+    });
+  });
+  grid.querySelectorAll('.day-header').forEach(header => {
+    header.addEventListener('click', () => {
+      const day = header.closest('.day-card').dataset.day;
+      toggleDay(day);
+    });
+  });
   grid.querySelectorAll('.meal-add').forEach(btn => {
     btn.addEventListener('click', () => openPositionForm(null, btn.dataset.day, btn.dataset.meal));
   });
