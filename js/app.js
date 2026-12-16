@@ -1,60 +1,58 @@
-import { loadState, initStateFromSeed, getPlanPositions } from './storage.js';
+import { loadState, initStateFromSeed } from './storage.js';
 import * as seed from './seed.js';
 import { renderProductsTab } from './products.js';
 import { renderDishesTab } from './dishes.js';
 import { renderPlanTab } from './plan.js';
-import { renderShoppingTab, setShoppingWeek } from './shopping.js';
+import { renderShoppingTab } from './shopping.js';
+import { renderRecipesTab, openRecipeBySlug } from './recipes.js';
 
 const TABS = {
   products: { title: 'Продукты', render: renderProductsTab },
   dishes:   { title: 'Блюда',    render: renderDishesTab },
   plan:     { title: 'План',     render: renderPlanTab },
   shopping: { title: 'Закупка',  render: renderShoppingTab },
-  recipes:  { title: 'Рецепты',  render: placeholder('Рецепты', 'Этап 5') },
+  recipes:  { title: 'Рецепты',  render: renderRecipesTab },
 };
 
 let currentTab = 'products';
-let currentWeek = 1;
 
-function placeholder(title, stage) {
-  return function (container) {
-    container.innerHTML = `<div class="empty"><div>${title}</div><div class="muted">${stage} — будет реализовано позже</div></div>`;
-  };
+function switchTab(tab) {
+  if (!TABS[tab]) return;
+  currentTab = tab;
+  document.querySelectorAll('#app-nav button').forEach(b =>
+    b.classList.toggle('active', b.dataset.tab === tab)
+  );
+  document.getElementById('app-title').textContent = TABS[tab].title;
+  const main = document.getElementById('app-main');
+  main.innerHTML = '';
+  TABS[tab].render(main);
 }
 
 function init() {
-  let state = loadState();
+  const seedData = {
+    categories: seed.SEED_CATEGORIES,
+    products: seed.SEED_PRODUCTS,
+    dishes: seed.SEED_DISHES,
+    recipes: seed.SEED_RECIPES,
+    version: seed.SEED_VERSION,
+    date: seed.SEED_DATE,
+  };
+
+  let state = loadState(seedData);
   if (!state) {
-    state = initStateFromSeed({
-      categories: seed.SEED_CATEGORIES,
-      products: seed.SEED_PRODUCTS,
-      dishes: seed.SEED_DISHES,
-      version: seed.SEED_VERSION,
-      date: seed.SEED_DATE,
-    });
+    state = initStateFromSeed(seedData);
   }
 
-  // Восстанавливаем неделю из последней позиции плана, если есть
-  const positions = getPlanPositions ? null : null; // placeholder
-
   document.querySelectorAll('#app-nav button').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const tab = btn.dataset.tab;
-      if (!TABS[tab]) return;
-      currentTab = tab;
-      document.querySelectorAll('#app-nav button').forEach(b =>
-        b.classList.toggle('active', b === btn)
-      );
-      document.getElementById('app-title').textContent = TABS[tab].title;
-      const main = document.getElementById('app-main');
-      main.innerHTML = '';
-      TABS[tab].render(main);
-    });
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
 
-  const main = document.getElementById('app-main');
-  TABS[currentTab].render(main);
-  document.getElementById('app-title').textContent = TABS[currentTab].title;
+  window.addEventListener('open-recipe', e => {
+    switchTab('recipes');
+    openRecipeBySlug(e.detail);
+  });
+
+  switchTab(currentTab);
 }
 
 init();

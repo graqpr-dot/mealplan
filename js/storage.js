@@ -11,7 +11,7 @@ export function saveState() {
   catch (e) { console.error('save failed', e); }
 }
 
-export function loadState() {
+export function loadState(seed) {
   const raw = localStorage.getItem(STORAGE_KEY);
   if (!raw) return null;
   try {
@@ -21,7 +21,7 @@ export function loadState() {
     if (!state.dishes) state.dishes = [];
     if (!state.plan) state.plan = [];
     if (!state.purchases) state.purchases = {};
-    migrateSeed(state);
+    migrateSeed(state, seed);
     return state;
   } catch (e) { console.error('load failed', e); return null; }
 }
@@ -47,6 +47,11 @@ export function initStateFromSeed(seed) {
       manualCarbs: null,
       manualNote: '',
       seedSnapshot: { ...d },
+    })),
+    recipes: (seed.recipes || []).map(r => ({
+      ...r,
+      source: 'seed',
+      seedSnapshot: { ...r },
     })),
     plan: [],
     purchases: {},
@@ -203,16 +208,14 @@ export function resetAtHome() {
   state.products.forEach(p => { p.atHome = false; });
   saveState();
 }
-function migrateSeed(s) {
+function migrateSeed(s, seed) {
   let changed = false;
 
-  // 1. Категория «Фрукты»
   if (!s.categories.some(c => c.slug === 'fruits')) {
     s.categories.push({ slug: 'fruits', name: 'Фрукты', order: 2.5 });
     changed = true;
   }
 
-  // 2. Банан: перенести из other в fruits, если пользователь не менял
   const banana = s.products.find(p => p.slug === 'banana');
   if (banana && banana.category === 'other' && banana.source === 'seed') {
     banana.category = 'fruits';
@@ -220,7 +223,6 @@ function migrateSeed(s) {
     changed = true;
   }
 
-  // 3. Новые фрукты
   const newFruits = [
     { slug: 'apple', name: 'Яблоко', category: 'fruits', unit: 'кг', price: 100, perishable: true,
       aliases: ['яблоко', 'яблоки', 'яблок'], kcal100: 52, protein100: 0.3, fat100: 0.2, carbs100: 14 },
@@ -231,13 +233,42 @@ function migrateSeed(s) {
   ];
   newFruits.forEach(nf => {
     if (!s.products.some(p => p.slug === nf.slug)) {
-      s.products.push({
-        ...nf, atHome: false, source: 'seed', seedSnapshot: { ...nf },
-      });
+      s.products.push({ ...nf, atHome: false, source: 'seed', seedSnapshot: { ...nf } });
       changed = true;
     }
   });
 
+  // Рецепты: если их ещё нет — добавить seed-рецепты
+  if (!s.recipes) {
+    s.recipes = (seed?.recipes || []).map(r => ({
+      ...r, source: 'seed', seedSnapshot: { ...r },
+    }));
+    changed = true;
+  }
+
   if (changed) saveState();
   return changed;
+}
+// ============ Рецепты ============
+
+export function getRecipes() { return state.recipes || []; }
+export function getRecipe(slug) { return (state.recipes || []).find(r => r.slug === slug); }
+
+export function addRecipe(recipe) {
+  if (!state.recipes) state.recipes = [];
+  state.recipes.push(recipe);
+  saveState();
+}
+
+export function updateRecipe(slug, patch) {
+  const idx = (state.recipes || []).findIndex(r => r.slug === slug);
+  if (idx === -1) return false;
+  state.recipes[idx] = { ...state.recipes[idx], ...patch };
+  saveState();
+  return true;
+}
+
+export function deleteRecipe(slug) {
+  state.recipes = (state.recipes || []).filter(r => r.slug !== slug);
+  saveState();
 }

@@ -106,3 +106,6 @@ body { min-height: 100vh; display: flex; flex-direction: column; }
 .src-row { font-size: 12px; color: var(--muted); padding: 2px 0; }
 .shopping-total { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-top: 12px; }
 .shopping-total-sum { font-size: 16px; }
+/* ===== Импорт рецепта ===== */
+.import-row { border-top: 1px dashed var(--border); padding-top: 8px; margin-top: 8px; }
+.import-row:first-child { border-top: none; padding-top: 0; margin-top: 0; }

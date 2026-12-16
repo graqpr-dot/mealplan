@@ -1,0 +1,539 @@
+import {
+  getRecipes, getRecipe, getProducts, getProduct, getCategories, getCategory,
+  addProduct, addRecipe, updateRecipe, deleteRecipe,
+  getDishes, addDish, updateDish,
+  slugify, uniqueSlug,
+} from './storage.js';
+import { calcDishNutrition } from './dishes.js';
+import { toast, openModal, closeModal, escapeHtml } from './ui.js';
+
+const DISH_TYPES = ['завтрак', 'обед', 'ужин', 'сладкое', 'перекус'];
+const UNITS = ['г', 'кг', 'мл', 'л', 'шт'];
+
+let uiState = { search: '', type: '' };
+
+// ============ Парсер ингредиентов ============
+
+function parseIngredientLine(line) {
+  const raw = line.trim();
+  if (!raw) return null;
+  const lower = raw.toLowerCase();
+  if (lower.includes('по вкусу')) {
+    return { raw, name: raw.replace(/по\s+вкусу/i, '').trim(), qty: null, unit: '' };
+  }
+
+  const m = raw.match(/(\d+(?:[.,]\d+)?)\s*(кг|гр|г|мл|л|шт|ст\.?\s*л\.?|ч\.?\s*л\.?|щепотк[аи])?/i);
+  let qty = null;
+  let unit = '';
+  let usedStr = '';
+
+  if (m) {
+    qty = parseFloat(m[1].replace(',', '.'));
+    usedStr = m[0];
+    const u = (m[2] || '').toLowerCase();
+    if (u) {
+      if (u.startsWith('кг')) unit = 'кг';
+      else if (u === 'г' || u.startsWith('гр')) unit = 'г';
+      else if (u === 'мл') unit = 'мл';
+      else if (u === 'л') unit = 'л';
+      else if (u === 'шт') unit = 'шт';
+      else if (u.startsWith('ст')) { unit = 'г'; qty *= 15; }
+      else if (u.startsWith('ч')) { unit = 'г'; qty *= 5; }
+      else if (u.startsWith('щепот')) { unit = 'г'; qty *= 1; }
+    }
+  }
+
+  let name = raw.replace(usedStr, '').replace(/\s+/g, ' ').trim();
+  name = name.replace(/^[-—:,]+|[-—:,]+$/g, '').trim();
+
+  return { raw, name, qty, unit };
+}
+
+function parseIngredientsText(text) {
+  if (!text) return [];
+  return text.split(/[,;\n]+/).map(parseIngredientLine).filter(Boolean);
+}
+
+function findProductByName(name) {
+  const n = (name || '').toLowerCase().trim();
+  if (!n) return null;
+  const products = getProducts();
+
+  let matches = products.filter(p =>
+    p.name.toLowerCase() === n ||
+    (p.aliases || []).some(a => a.toLowerCase() === n)
+  );
+  if (matches.length === 1) return matches[0];
+
+  matches = products.filter(p =>
+    p.name.toLowerCase().includes(n) ||
+    n.includes(p.name.toLowerCase()) ||
+    (p.aliases || []).some(a => {
+      const al = a.toLowerCase();
+      return al.includes(n) || n.includes(al);
+    })
+  );
+  if (matches.length > 0) {
+    const score = p => Math.max(p.name.length, ...(p.aliases || []).map(x => x.length));
+    matches.sort((a, b) => score(b) - score(a));
+    return matches[0];
+  }
+  return null;
+}
+
+function normalizeUnit(unit, product) {
+  if (['г', 'кг', 'мл', 'л', 'шт'].includes(unit)) return unit;
+  if (product?.unit === 'шт') return 'шт';
+  return 'г';
+}
+
+function findDishByRecipe(recipeSlug) {
+  return getDishes().find(d => d.recipeSlug === recipeSlug);
+}
+
+// ============ Вкладка ============
+
+export function renderRecipesTab(container) {
+  container.innerHTML = `
+    <div class="toolbar">
+      <input type="search" id="rec-search" class="search"
+             placeholder="Поиск по названию…" value="${escapeHtml(uiState.search)}">
+      <select id="rec-type" class="select">
+        <option value="">Все типы</option>
+        ${DISH_TYPES.map(t =>
+          `<option value="${t}" ${uiState.type === t ? 'selected' : ''}>${t}</option>`
+        ).join('')}
+      </select>
+      <button class="btn btn-primary" id="rec-add">+ Рецепт</button>
+    </div>
+    <div id="rec-list" class="list"></div>
+  `;
+
+  container.querySelector('#rec-search').addEventListener('input', e => {
+    uiState.search = e.target.value; renderRecipeList();
+  });
+  container.querySelector('#rec-type').addEventListener('change', e => {
+    uiState.type = e.target.value; renderRecipeList();
+  });
+  container.querySelector('#rec-add').addEventListener('click', () => openRecipeForm(null));
+  renderRecipeList();
+}
+
+function renderRecipeList() {
+  const listEl = document.getElementById('rec-list');
+  if (!listEl) return;
+
+  const q = uiState.search.trim().toLowerCase();
+  let items = getRecipes().slice();
+  if (uiState.type) items = items.filter(r => r.type === uiState.type);
+  if (q) items = items.filter(r => r.name.toLowerCase().includes(q));
+  items.sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+
+  if (items.length === 0) {
+    listEl.innerHTML = `<div class="empty">Рецептов нет</div>`;
+    return;
+  }
+
+  listEl.innerHTML = items.map(r => {
+    const imported = !!findDishByRecipe(r.slug);
+    const badges = [];
+    if (imported) badges.push('<span class="badge" style="background:#dcfce7;color:#166534">в блюдах</span>');
+    if (r.source === 'manual') badges.push('<span class="badge">моё</span>');
+
+    return `
+      <div class="card-row" data-slug="${r.slug}">
+        <div class="card-row-main">
+          <div class="card-row-title">${escapeHtml(r.name)}</div>
+          <div class="card-row-sub">${escapeHtml(r.type || '')}${r.time ? ' · ' + escapeHtml(r.time) : ''} · на ${r.baseServings || 1} порц.</div>
+        </div>
+        <div class="card-row-badges">${badges.join('')}</div>
+      </div>
+    `;
+  }).join('');
+
+  listEl.querySelectorAll('.card-row').forEach(el => {
+    el.addEventListener('click', () => openRecipeView(el.dataset.slug));
+  });
+}
+
+export function openRecipeBySlug(slug) {
+  openRecipeView(slug);
+}
+
+// ============ Карточка рецепта ============
+
+function openRecipeView(slug) {
+  const recipe = getRecipe(slug);
+  if (!recipe) { toast('Рецепт не найден', 'error'); return; }
+
+  const importedDish = findDishByRecipe(recipe.slug);
+  const content = document.createElement('div');
+  content.className = 'form';
+  content.innerHTML = `
+    <div class="muted" style="font-size:13px">
+      ${escapeHtml(recipe.type || '')}${recipe.time ? ' · ' + escapeHtml(recipe.time) : ''} · на ${recipe.baseServings || 1} порц.
+    </div>
+    <div class="form-section-title">Ингредиенты</div>
+    <div style="white-space:pre-wrap;font-size:14px">${escapeHtml(recipe.ingText || '—')}</div>
+    <div class="form-section-title">Приготовление</div>
+    <div style="white-space:pre-wrap;font-size:14px">${escapeHtml(recipe.instructions || '—')}</div>
+    ${importedDish ? `<div class="muted" style="color:var(--success)">Уже импортирован в блюдо: «${escapeHtml(importedDish.name)}»</div>` : ''}
+  `;
+
+  const actions = [
+    { label: 'Закрыть', className: 'btn-ghost', onClick: closeModal },
+    { label: 'Импортировать в блюда', className: 'btn-primary', onClick: () => {
+        closeModal();
+        openImportModal(recipe);
+      } },
+  ];
+
+  const modal = openModal({
+    title: recipe.name,
+    content,
+    actions,
+  });
+
+  if (recipe.source === 'manual') {
+    const footer = modal.querySelector('.modal-footer');
+    const editBtn = document.createElement('button');
+    editBtn.className = 'btn';
+    editBtn.textContent = 'Редактировать';
+    editBtn.onclick = () => { closeModal(); openRecipeForm(recipe.slug); };
+    const delBtn = document.createElement('button');
+    delBtn.className = 'btn btn-danger';
+    delBtn.textContent = 'Удалить';
+    delBtn.onclick = () => {
+      if (confirm('Удалить рецепт «' + recipe.name + '»?')) {
+        deleteRecipe(slug);
+        toast('Удалено', 'success');
+        closeModal();
+        renderRecipeList();
+      }
+    };
+    footer.prepend(editBtn, delBtn);
+  }
+}
+
+// ============ Форма рецепта (ручное создание/редактирование) ============
+
+function openRecipeForm(slug) {
+  const isNew = !slug;
+  const r = isNew
+    ? { slug: '', name: '', type: 'обед', time: '', baseServings: 2, ingText: '', instructions: '' }
+    : { ...getRecipe(slug) };
+
+  if (!r || (!isNew && !r.slug)) { toast('Рецепт не найден', 'error'); return; }
+
+  const content = document.createElement('div');
+  content.className = 'form';
+  content.innerHTML = `
+    <div class="form-row">
+      <label>Название</label>
+      <input id="r-name" class="input" value="${escapeHtml(r.name)}">
+    </div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label>Тип</label>
+        <select id="r-type" class="select">
+          ${DISH_TYPES.map(t => `<option value="${t}" ${r.type === t ? 'selected' : ''}>${t}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-row">
+        <label>Время</label>
+        <input id="r-time" class="input" value="${escapeHtml(r.time || '')}" placeholder="например, 40 мин">
+      </div>
+      <div class="form-row">
+        <label>Порций в рецепте</label>
+        <input id="r-base" class="input" type="number" min="1" step="1" value="${r.baseServings || 1}">
+      </div>
+    </div>
+    <div class="form-row">
+      <label>Ингредиенты (через запятую или с новой строки)</label>
+      <textarea id="r-ing" class="input" rows="3" placeholder="курица 300 г, гречка 160 г, морковь 80 г">${escapeHtml(r.ingText || '')}</textarea>
+    </div>
+    <div class="form-row">
+      <label>Инструкция</label>
+      <textarea id="r-instr" class="input" rows="4">${escapeHtml(r.instructions || '')}</textarea>
+    </div>
+  `;
+
+  const modal = openModal({
+    title: isNew ? 'Новый рецепт' : 'Рецепт',
+    content,
+    actions: [
+      { label: 'Отмена', className: 'btn-ghost', onClick: closeModal },
+      { label: 'Сохранить', className: 'btn-primary', onClick: () => {
+          const name = content.querySelector('#r-name').value.trim();
+          const type = content.querySelector('#r-type').value;
+          const time = content.querySelector('#r-time').value.trim();
+          const baseServings = parseFloat(content.querySelector('#r-base').value) || 1;
+          const ingText = content.querySelector('#r-ing').value.trim();
+          const instructions = content.querySelector('#r-instr').value.trim();
+
+          if (!name) { toast('Укажите название', 'error'); return; }
+          if (!ingText) { toast('Добавьте ингредиенты', 'error'); return; }
+
+          if (isNew) {
+            const existing = getRecipes().map(x => x.slug);
+            addRecipe({
+              slug: uniqueSlug(slugify(name), existing),
+              name, type, time, baseServings, ingText, instructions,
+              source: 'manual',
+            });
+            toast('Рецепт добавлен', 'success');
+          } else {
+            updateRecipe(slug, { name, type, time, baseServings, ingText, instructions });
+            toast('Сохранено', 'success');
+          }
+          closeModal();
+          renderRecipeList();
+        } },
+    ],
+  });
+}
+
+// ============ Импорт рецепта в блюдо ============
+
+function openImportModal(recipe) {
+  const baseServings = recipe.baseServings || 1;
+  const parsed = parseIngredientsText(recipe.ingText || '');
+
+  if (parsed.length === 0) {
+    toast('В рецепте нет ингредиентов для разбора', 'error');
+    return;
+  }
+
+  let rows = parsed.map(p => {
+    const prod = findProductByName(p.name);
+    const qty1 = p.qty != null ? Math.round((p.qty / baseServings) * 100) / 100 : null;
+    return {
+      raw: p.raw,
+      name: p.name,
+      productSlug: prod?.slug || '',
+      qty: qty1,
+      unit: normalizeUnit(p.unit, prod),
+    };
+  });
+
+  const content = document.createElement('div');
+  content.className = 'form';
+  content.innerHTML = `
+    <div class="muted" style="font-size:13px">
+      Рецепт на ${baseServings} порц. Количества ниже пересчитаны на 1 порцию.
+    </div>
+    <div id="imp-rows"></div>
+    <button type="button" class="btn" id="imp-add-row">+ Добавить строку</button>
+    <div class="form-section-title">Питательность на 1 порцию (предпросмотр)</div>
+    <div id="imp-preview" class="muted"></div>
+  `;
+
+  const modal = openModal({
+    title: 'Импорт: ' + recipe.name,
+    content,
+    actions: [
+      { label: 'Отмена', className: 'btn-ghost', onClick: closeModal },
+      { label: 'Сохранить как блюдо', className: 'btn-primary', onClick: saveImport },
+    ],
+  });
+
+  function productOptions(selected) {
+    const products = getProducts().slice().sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+    const cats = getCategories().slice().sort((a, b) => a.order - b.order);
+    let html = `<option value="">— не выбран —</option>`;
+    cats.forEach(c => {
+      const list = products.filter(p => p.category === c.slug);
+      if (!list.length) return;
+      html += `<optgroup label="${escapeHtml(c.name)}">` +
+        list.map(p => `<option value="${p.slug}" ${selected === p.slug ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('') +
+        `</optgroup>`;
+    });
+    return html;
+  }
+
+  function renderRows() {
+    const box = content.querySelector('#imp-rows');
+    box.innerHTML = rows.map((r, idx) => `
+      <div class="import-row" data-idx="${idx}">
+        <div class="muted" style="font-size:11px">${escapeHtml(r.raw)}</div>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:4px">
+          <select class="imp-product select" style="flex:2;min-width:120px">
+            ${productOptions(r.productSlug)}
+          </select>
+          <input class="imp-qty input" type="number" step="0.01" min="0"
+                 style="flex:1;min-width:70px" value="${r.qty ?? ''}">
+          <select class="imp-unit select" style="flex:1;min-width:65px">
+            ${UNITS.map(u => `<option value="${u}" ${r.unit === u ? 'selected' : ''}>${u}</option>`).join('')}
+          </select>
+          <button type="button" class="btn btn-ghost imp-remove" title="Удалить">×</button>
+        </div>
+        ${!r.productSlug ? `<button type="button" class="btn btn-ghost imp-create" style="padding:4px 8px;font-size:12px;margin-top:4px">+ Создать продукт «${escapeHtml(r.name || 'без названия')}»</button>` : ''}
+      </div>
+    `).join('');
+
+    box.querySelectorAll('.import-row').forEach(rowEl => {
+      const idx = +rowEl.dataset.idx;
+      rowEl.querySelector('.imp-product').addEventListener('change', e => {
+        rows[idx].productSlug = e.target.value;
+        const prod = getProduct(e.target.value);
+        if (prod) {
+          if (prod.unit === 'шт') rows[idx].unit = 'шт';
+          else if (['мл', 'л'].includes(prod.unit) && !['мл', 'л'].includes(rows[idx].unit)) rows[idx].unit = 'мл';
+          else if (prod.unit === 'кг' && rows[idx].unit === '') rows[idx].unit = 'г';
+        }
+        renderRows();
+        renderPreview();
+      });
+      rowEl.querySelector('.imp-qty').addEventListener('input', e => {
+        rows[idx].qty = e.target.value === '' ? null : parseFloat(e.target.value);
+        renderPreview();
+      });
+      rowEl.querySelector('.imp-unit').addEventListener('change', e => {
+        rows[idx].unit = e.target.value;
+        renderPreview();
+      });
+      rowEl.querySelector('.imp-remove').addEventListener('click', () => {
+        rows.splice(idx, 1);
+        renderRows();
+        renderPreview();
+      });
+      const createBtn = rowEl.querySelector('.imp-create');
+      if (createBtn) {
+        createBtn.addEventListener('click', () => {
+          const name = (rows[idx].name || '').trim() || 'Новый продукт';
+          const existingSlugs = getProducts().map(p => p.slug);
+          const unitBase = rows[idx].unit === 'шт' ? 'шт' : (['мл', 'л'].includes(rows[idx].unit) ? 'л' : 'кг');
+          const newProd = {
+            slug: uniqueSlug(slugify(name), existingSlugs),
+            name,
+            category: 'other',
+            unit: unitBase,
+            price: null,
+            perishable: false,
+            aliases: [name.toLowerCase()],
+            kcal100: null, protein100: null, fat100: null, carbs100: null,
+            pieceWeight: null,
+            note: '',
+            atHome: false,
+            source: 'imported',
+          };
+          addProduct(newProd);
+          rows[idx].productSlug = newProd.slug;
+          if (unitBase === 'шт') rows[idx].unit = 'шт';
+          toast('Продукт «' + name + '» создан', 'success');
+          renderRows();
+          renderPreview();
+        });
+      }
+    });
+  }
+
+  function currentIngredients() {
+    return rows
+      .filter(r => r.productSlug && r.qty > 0 && UNITS.includes(r.unit))
+      .map(r => ({ product: r.productSlug, qty: r.qty, unit: r.unit }));
+  }
+
+  function renderPreview() {
+    const box = content.querySelector('#imp-preview');
+    const ing = currentIngredients();
+    const calc = calcDishNutrition({ ingredients: ing });
+
+    let html = '';
+    if (calc.kcal != null) html += `≈ ${calc.kcal} ккал`;
+    else html += '—';
+    const m = [];
+    if (calc.protein != null) m.push(`Б ${calc.protein}`);
+    if (calc.fat != null) m.push(`Ж ${calc.fat}`);
+    if (calc.carbs != null) m.push(`У ${calc.carbs}`);
+    if (m.length) html += ` · ${m.join(' · ')}`;
+
+    if (calc.missing.length) {
+      const uniq = [...new Set(calc.missing)];
+      html += `<div style="color:var(--warn);margin-top:4px">Не хватает: ${escapeHtml(uniq.join('; '))}</div>`;
+    }
+    box.innerHTML = html;
+  }
+
+  function saveImport() {
+    const ingredients = currentIngredients();
+
+    if (ingredients.length === 0) {
+      toast('Добавьте хотя бы один ингредиент с продуктом и количеством', 'error');
+      return;
+    }
+    for (let i = 0; i < rows.length; i++) {
+      if (!rows[i].productSlug) { toast('Выберите продукт для «' + (rows[i].name || rows[i].raw) + '»', 'error'); return; }
+      if (!(rows[i].qty > 0)) { toast('Укажите количество для «' + (rows[i].name || rows[i].raw) + '»', 'error'); return; }
+    }
+
+    // Объединяем одинаковые product+unit
+    const merged = {};
+    ingredients.forEach(ing => {
+      const key = ing.product + '|' + ing.unit;
+      if (!merged[key]) merged[key] = { ...ing };
+      else merged[key].qty += ing.qty;
+    });
+    const finalIngredients = Object.values(merged).map(x => ({
+      product: x.product,
+      qty: Math.round(x.qty * 100) / 100,
+      unit: x.unit,
+    }));
+
+    const existing = findDishByRecipe(recipe.slug);
+    let action = 'create';
+    if (existing) {
+      const ok = confirm(`Блюдо «${existing.name}» уже импортировано.\nОК — обновить его, Отмена — создать новое блюдо.`);
+      action = ok ? 'update' : 'create';
+    }
+
+    const baseDish = {
+      name: recipe.name,
+      type: recipe.type || 'обед',
+      baseServings: recipe.baseServings || 1,
+      ingredients: finalIngredients,
+      recipeSlug: recipe.slug,
+      source: 'imported-from-recipe',
+    };
+
+    if (action === 'update' && existing) {
+      updateDish(existing.slug, {
+        ...baseDish,
+        // сохраняем ручные переопределения, если были
+      });
+      toast('Блюдо обновлено', 'success');
+    } else {
+      const existingSlugs = getDishes().map(d => d.slug);
+      const slug = uniqueSlug(slugify(recipe.slug || recipe.name), existingSlugs);
+      addDish({
+        slug,
+        ...baseDish,
+        useManualKcal: false,
+        useManualMacros: false,
+        manualKcal: null,
+        manualProtein: null,
+        manualFat: null,
+        manualCarbs: null,
+        manualNote: '',
+      });
+      toast('Блюдо создано', 'success');
+    }
+
+    closeModal();
+  }
+
+  content.querySelector('#imp-add-row').addEventListener('click', () => {
+    const first = getProducts()[0];
+    rows.push({
+      raw: '', name: '',
+      productSlug: first?.slug || '',
+      qty: 100,
+      unit: first?.unit === 'шт' ? 'шт' : 'г',
+    });
+    renderRows();
+    renderPreview();
+  });
+
+  renderRows();
+  renderPreview();
+}

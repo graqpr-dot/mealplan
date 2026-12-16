@@ -142,6 +142,9 @@ function renderDishList() {
   listEl.innerHTML = items.map(d => {
     const n = formatNutrition(d);
     const tagClass = n.tag === 'неполные данные' ? 'badge-warn' : 'badge';
+    const recipeBadge = d.recipeSlug
+      ? '<span class="badge" style="background:#e0f2fe;color:#0369a1">из рецепта</span>'
+      : '';
     return `
       <div class="card-row" data-slug="${d.slug}">
         <div class="card-row-main">
@@ -149,6 +152,7 @@ function renderDishList() {
           <div class="card-row-sub">${escapeHtml(d.type)} · ${escapeHtml(n.text)}</div>
         </div>
         <div class="card-row-badges">
+          ${recipeBadge}
           <span class="${tagClass}">${n.tag}</span>
         </div>
       </div>
@@ -412,6 +416,16 @@ function openDishForm(slug) {
 
   if (!isNew) {
     const footer = modal.querySelector('.modal-footer');
+    if (dish.recipeSlug) {
+      const recBtn = document.createElement('button');
+      recBtn.className = 'btn';
+      recBtn.textContent = 'Рецепт';
+      recBtn.onclick = () => {
+        closeModal();
+        window.dispatchEvent(new CustomEvent('open-recipe', { detail: dish.recipeSlug }));
+      };
+      footer.prepend(recBtn);
+    }
     const del = document.createElement('button');
     del.className = 'btn btn-danger';
     del.textContent = 'Удалить';
