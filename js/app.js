@@ -4,7 +4,6 @@ import { renderProductsTab } from './products.js';
 import { renderDishesTab } from './dishes.js';
 import { renderPlanTab } from './plan.js';
 import { renderShoppingTab } from './shopping.js';
-import { renderShoppingTab } from './shopping.js';
 
 const TABS = {
   products: { title: 'Продукты', render: renderProductsTab },
