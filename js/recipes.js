@@ -1,3 +1,4 @@
+
 import {
   getRecipes, getRecipe, getProducts, getProduct, getCategories, getCategory,
   addProduct, addRecipe, updateRecipe, deleteRecipe,
@@ -91,7 +92,38 @@ function normalizeUnit(unit, product) {
 function findDishByRecipe(recipeSlug) {
   return getDishes().find(d => d.recipeSlug === recipeSlug);
 }
-etRecipeSlugsInPlan
+
+function normStr(s) {
+  return (s || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+}
+
+// Сопоставление рецептов с блюдами из текущего плана
+function getRecipeSlugsInPlan(week) {
+  const set = new Set();
+  const allRecipes = getRecipes();
+  const positions = getPlanPositions(week);
+
+  positions.forEach(pos => {
+    const dish = getDish(pos.dishSlug);
+    if (!dish) return;
+
+    if (dish.recipeSlug) {
+      set.add(dish.recipeSlug);
+    }
+
+    allRecipes.forEach(r => {
+      if (
+        r.slug === dish.slug ||
+        r.slug === dish.recipeSlug ||
+        normStr(r.name) === normStr(dish.name)
+      ) {
+        set.add(r.slug);
+      }
+    });
+  });
+
+  return set;
+}
 
 // ============ Вкладка ============
 
@@ -110,7 +142,7 @@ export function renderRecipesTab(container) {
       </select>
       <button class="btn btn-primary" id="rec-add">+ Рецепт</button>
     </div>
-    <div class="toolbar" style="margin-top:-8px;align-items:center">
+    <div class="toolbar" style="margin-top:-8px;align-items:center;flex-wrap:wrap;gap:10px">
       <div style="display:flex;gap:6px;align-items:center">
         <button class="btn btn-ghost" id="rec-week-prev">←</button>
         <span id="rec-week-label" class="muted">Нед. ${week}</span>
@@ -120,6 +152,7 @@ export function renderRecipesTab(container) {
         <input type="checkbox" id="rec-only-plan" ${uiState.onlyFromPlan ? 'checked' : ''}>
         Только из плана
       </label>
+      <span id="rec-plan-info" class="muted" style="font-size:12px"></span>
     </div>
     <div id="rec-list" class="list"></div>
   `;
@@ -154,6 +187,11 @@ function renderRecipeList() {
   const week = getCurrentWeek();
   const planRecipeSlugs = getRecipeSlugsInPlan(week);
 
+  const infoEl = document.getElementById('rec-plan-info');
+  if (infoEl) {
+    infoEl.textContent = `В плане на нед. ${week}: рецептов ${planRecipeSlugs.size}`;
+  }
+
   const q = uiState.search.trim().toLowerCase();
   let items = getRecipes().slice();
 
@@ -164,9 +202,11 @@ function renderRecipeList() {
   items.sort((a, b) => a.name.localeCompare(b.name, 'ru'));
 
   if (items.length === 0) {
-    listEl.innerHTML = uiState.onlyFromPlan
-      ? `<div class="empty">В плане на неделю ${week} нет рецептов.<br><span class="muted">Добавьте блюда на вкладке «План» или снимите галочку «Только из плана».</span></div>`
-      : `<div class="empty">Рецептов нет</div>`;
+    if (uiState.onlyFromPlan) {
+      listEl.innerHTML = `<div class="empty">В плане на неделю ${week} нет рецептов.<br><span class="muted">Добавьте блюда на вкладке «План» или снимите галочку «Только из плана».</span></div>`;
+    } else {
+      listEl.innerHTML = `<div class="empty">Рецептов нет</div>`;
+    }
     return;
   }
 
@@ -253,7 +293,7 @@ function openRecipeView(slug) {
   }
 }
 
-// ============ Форма рецепта (ручное создание/редактирование) ============
+// ============ Форма рецепта ============
 
 function openRecipeForm(slug) {
   const isNew = !slug;
@@ -296,7 +336,7 @@ function openRecipeForm(slug) {
     </div>
   `;
 
-  const modal = openModal({
+  openModal({
     title: isNew ? 'Новый рецепт' : 'Рецепт',
     content,
     actions: [
@@ -366,7 +406,7 @@ function openImportModal(recipe) {
     <div id="imp-preview" class="muted"></div>
   `;
 
-  const modal = openModal({
+  openModal({
     title: 'Импорт: ' + recipe.name,
     content,
     actions: [
@@ -505,7 +545,6 @@ function openImportModal(recipe) {
       if (!(rows[i].qty > 0)) { toast('Укажите количество для «' + (rows[i].name || rows[i].raw) + '»', 'error'); return; }
     }
 
-    // Объединяем одинаковые product+unit
     const merged = {};
     ingredients.forEach(ing => {
       const key = ing.product + '|' + ing.unit;
@@ -535,10 +574,7 @@ function openImportModal(recipe) {
     };
 
     if (action === 'update' && existing) {
-      updateDish(existing.slug, {
-        ...baseDish,
-        // сохраняем ручные переопределения, если были
-      });
+      updateDish(existing.slug, baseDish);
       toast('Блюдо обновлено', 'success');
     } else {
       const existingSlugs = getDishes().map(d => d.slug);
