@@ -240,6 +240,7 @@ function migrateSeed(s, seed) {
   });
 
   // Рецепты: если их ещё нет — добавить seed-рецепты
+    // Рецепты: если их ещё нет — добавить seed-рецепты
   if (!s.recipes) {
     s.recipes = (seed?.recipes || []).map(r => ({
       ...r, source: 'seed', seedSnapshot: { ...r },
@@ -247,7 +248,24 @@ function migrateSeed(s, seed) {
     changed = true;
   }
 
-  if (changed) saveState();
+  // Автопривязка блюд к рецептам (для seed-блюд и старых баз)
+  if (s.recipes && s.dishes) {
+    s.dishes.forEach(d => {
+      if (!d.recipeSlug) {
+        const rec = s.recipes.find(r =>
+          r.slug === d.slug ||
+          r.name.toLowerCase() === d.name.toLowerCase()
+        );
+        if (rec) {
+          d.recipeSlug = rec.slug;
+          if (d.seedSnapshot) d.seedSnapshot.recipeSlug = rec.slug;
+          changed = true;
+        }
+      }
+    });
+  }
+
+  if (changed) saveState();;
   return changed;
 }
 // ============ Рецепты ============

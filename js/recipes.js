@@ -91,14 +91,7 @@ function normalizeUnit(unit, product) {
 function findDishByRecipe(recipeSlug) {
   return getDishes().find(d => d.recipeSlug === recipeSlug);
 }
-function getRecipeSlugsInPlan(week) {
-  const set = new Set();
-  getPlanPositions(week).forEach(pos => {
-    const dish = getDish(pos.dishSlug);
-    if (dish && dish.recipeSlug) set.add(dish.recipeSlug);
-  });
-  return set;
-}
+etRecipeSlugsInPlan
 
 // ============ Вкладка ============
 
