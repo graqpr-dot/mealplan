@@ -2,6 +2,7 @@ import {
   getPlanPositions, getDish, getProduct, getProducts,
   getCategories, getCategory, getPeople, getPurchases,
   setBought, resetBought, setAtHome, resetAtHome,
+  getCurrentWeek,
 } from './storage.js';
 import { toast, escapeHtml } from './ui.js';
 
