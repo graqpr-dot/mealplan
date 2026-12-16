@@ -381,4 +381,3 @@ function openPositionForm(id, presetDay, presetMeal) {
     };
     footer.prepend(del);
   }
-}
