@@ -1,7 +1,8 @@
 import {
   getRecipes, getRecipe, getProducts, getProduct, getCategories, getCategory,
   addProduct, addRecipe, updateRecipe, deleteRecipe,
-  getDishes, addDish, updateDish,
+  getDishes, getDish, addDish, updateDish,
+  getPlanPositions, getCurrentWeek, setCurrentWeek,
   slugify, uniqueSlug,
 } from './storage.js';
 import { calcDishNutrition } from './dishes.js';
@@ -10,7 +11,7 @@ import { toast, openModal, closeModal, escapeHtml } from './ui.js';
 const DISH_TYPES = ['завтрак', 'обед', 'ужин', 'сладкое', 'перекус'];
 const UNITS = ['г', 'кг', 'мл', 'л', 'шт'];
 
-let uiState = { search: '', type: '' };
+let uiState = { search: '', type: '', onlyFromPlan: false };
 
 // ============ Парсер ингредиентов ============
 
@@ -90,10 +91,20 @@ function normalizeUnit(unit, product) {
 function findDishByRecipe(recipeSlug) {
   return getDishes().find(d => d.recipeSlug === recipeSlug);
 }
+function getRecipeSlugsInPlan(week) {
+  const set = new Set();
+  getPlanPositions(week).forEach(pos => {
+    const dish = getDish(pos.dishSlug);
+    if (dish && dish.recipeSlug) set.add(dish.recipeSlug);
+  });
+  return set;
+}
 
 // ============ Вкладка ============
 
 export function renderRecipesTab(container) {
+  const week = getCurrentWeek();
+
   container.innerHTML = `
     <div class="toolbar">
       <input type="search" id="rec-search" class="search"
@@ -106,6 +117,17 @@ export function renderRecipesTab(container) {
       </select>
       <button class="btn btn-primary" id="rec-add">+ Рецепт</button>
     </div>
+    <div class="toolbar" style="margin-top:-8px;align-items:center">
+      <div style="display:flex;gap:6px;align-items:center">
+        <button class="btn btn-ghost" id="rec-week-prev">←</button>
+        <span id="rec-week-label" class="muted">Нед. ${week}</span>
+        <button class="btn btn-ghost" id="rec-week-next">→</button>
+      </div>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer">
+        <input type="checkbox" id="rec-only-plan" ${uiState.onlyFromPlan ? 'checked' : ''}>
+        Только из плана
+      </label>
+    </div>
     <div id="rec-list" class="list"></div>
   `;
 
@@ -116,6 +138,19 @@ export function renderRecipesTab(container) {
     uiState.type = e.target.value; renderRecipeList();
   });
   container.querySelector('#rec-add').addEventListener('click', () => openRecipeForm(null));
+
+  container.querySelector('#rec-week-prev').addEventListener('click', () => {
+    const w = getCurrentWeek();
+    if (w > 1) { setCurrentWeek(w - 1); renderRecipesTab(container); }
+  });
+  container.querySelector('#rec-week-next').addEventListener('click', () => {
+    setCurrentWeek(getCurrentWeek() + 1); renderRecipesTab(container);
+  });
+  container.querySelector('#rec-only-plan').addEventListener('change', e => {
+    uiState.onlyFromPlan = e.target.checked;
+    renderRecipeList();
+  });
+
   renderRecipeList();
 }
 
@@ -123,21 +158,31 @@ function renderRecipeList() {
   const listEl = document.getElementById('rec-list');
   if (!listEl) return;
 
+  const week = getCurrentWeek();
+  const planRecipeSlugs = getRecipeSlugsInPlan(week);
+
   const q = uiState.search.trim().toLowerCase();
   let items = getRecipes().slice();
+
   if (uiState.type) items = items.filter(r => r.type === uiState.type);
   if (q) items = items.filter(r => r.name.toLowerCase().includes(q));
+  if (uiState.onlyFromPlan) items = items.filter(r => planRecipeSlugs.has(r.slug));
+
   items.sort((a, b) => a.name.localeCompare(b.name, 'ru'));
 
   if (items.length === 0) {
-    listEl.innerHTML = `<div class="empty">Рецептов нет</div>`;
+    listEl.innerHTML = uiState.onlyFromPlan
+      ? `<div class="empty">В плане на неделю ${week} нет рецептов.<br><span class="muted">Добавьте блюда на вкладке «План» или снимите галочку «Только из плана».</span></div>`
+      : `<div class="empty">Рецептов нет</div>`;
     return;
   }
 
   listEl.innerHTML = items.map(r => {
+    const inPlan = planRecipeSlugs.has(r.slug);
     const imported = !!findDishByRecipe(r.slug);
     const badges = [];
-    if (imported) badges.push('<span class="badge" style="background:#dcfce7;color:#166534">в блюдах</span>');
+    if (inPlan) badges.push('<span class="badge" style="background:#dcfce7;color:#166534">в плане</span>');
+    if (imported) badges.push('<span class="badge" style="background:#e0f2fe;color:#0369a1">в блюдах</span>');
     if (r.source === 'manual') badges.push('<span class="badge">моё</span>');
 
     return `

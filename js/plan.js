@@ -2,6 +2,7 @@ import {
   getDishes, getDish, getPeople, setPeople,
   getPlanPositions, addPlanPosition, updatePlanPosition, deletePlanPosition,
   clearWeekPlan, generatePlanId,
+  getCurrentWeek, setCurrentWeek,
 } from './storage.js';
 import { calcDishNutrition } from './dishes.js';
 import { toast, openModal, closeModal, escapeHtml } from './ui.js';
@@ -17,7 +18,7 @@ const MEAL_NAMES = {
   'сладкое': 'Сладкое', 'перекус': 'Перекус',
 };
 
-let uiState = { week: 1 };
+let uiState = { collapsed: new Set() };
 
 function plural(n, one, few, many) {
   const m10 = n % 10, m100 = n % 100;
@@ -125,11 +126,12 @@ export function renderPlanTab(container) {
     <div id="plan-grid"></div>
   `;
 
-  container.querySelector('#week-prev').addEventListener('click', () => {
-    if (uiState.week > 1) { uiState.week--; updateWeekLabel(); renderGrid(); }
+      container.querySelector('#week-prev').addEventListener('click', () => {
+    const w = getCurrentWeek();
+    if (w > 1) { setCurrentWeek(w - 1); updateWeekLabel(); renderGrid(); }
   });
   container.querySelector('#week-next').addEventListener('click', () => {
-    uiState.week++; updateWeekLabel(); renderGrid();
+    setCurrentWeek(getCurrentWeek() + 1); updateWeekLabel(); renderGrid();
   });
   container.querySelector('#people-input').addEventListener('change', e => {
     const n = parseInt(e.target.value, 10);
@@ -137,18 +139,19 @@ export function renderPlanTab(container) {
     else e.target.value = getPeople();
   });
   container.querySelector('#week-clear').addEventListener('click', () => {
-    if (confirm('Очистить неделю ' + uiState.week + '?')) {
-      clearWeekPlan(uiState.week);
+    const w = getCurrentWeek();
+    if (confirm('Очистить неделю ' + w + '?')) {
+      clearWeekPlan(w);
       renderGrid();
     }
   });
 
+  updateWeekLabel();
   renderGrid();
-}
 
 function updateWeekLabel() {
   const el = document.getElementById('week-label');
-  if (el) el.textContent = 'Неделя ' + uiState.week;
+  if (el) el.textContent = 'Неделя ' + getCurrentWeek();
 }
 
 function renderPosition(p) {
@@ -184,7 +187,7 @@ function renderGrid() {
   const grid = document.getElementById('plan-grid');
   if (!grid) return;
 
-  const positions = getPlanPositions(uiState.week);
+  const positions = getPlanPositions(getCurrentWeek());
   const people = getPeople();
 
   grid.innerHTML = DAYS.map(day => {
@@ -243,7 +246,7 @@ function openPositionForm(id, presetDay, presetMeal) {
   if (isNew) {
     position = {
       id: '',
-      week: uiState.week,
+      week: getCurrentWeek(),
       day: presetDay || 'пн',
       meal: presetMeal || 'обед',
       dishSlug: '',
@@ -251,7 +254,7 @@ function openPositionForm(id, presetDay, presetMeal) {
       enabled: true,
     };
   } else {
-    const positions = getPlanPositions(uiState.week);
+    const positions = getPlanPositions(getCurrentWeek());
     position = positions.find(p => p.id === id);
     if (!position) { toast('Позиция не найдена', 'error'); return; }
     position = { ...position };
@@ -346,7 +349,7 @@ function openPositionForm(id, presetDay, presetMeal) {
       days.forEach(d => {
         addPlanPosition({
           id: generatePlanId(),
-          week: uiState.week,
+          week: getCurrentWeek(),
           day: d,
           meal,
           dishSlug,

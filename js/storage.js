@@ -61,6 +61,7 @@ export function initStateFromSeed(seed) {
       checkUpdates: true,
       seedVersion: seed.version,
       seedDate: seed.date,
+      currentWeek: 1,
     },
   };
   saveState();
@@ -270,5 +271,16 @@ export function updateRecipe(slug, patch) {
 
 export function deleteRecipe(slug) {
   state.recipes = (state.recipes || []).filter(r => r.slug !== slug);
+  saveState();
+}
+// ============ Текущая неделя (общая для Плана, Закупки, Рецептов) ============
+
+export function getCurrentWeek() {
+  return state?.settings?.currentWeek || 1;
+}
+
+export function setCurrentWeek(n) {
+  if (!state.settings) state.settings = {};
+  state.settings.currentWeek = n;
   saveState();
 }

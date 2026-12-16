@@ -5,7 +5,7 @@ import {
 } from './storage.js';
 import { toast, escapeHtml } from './ui.js';
 
-let uiState = { week: 1, expanded: new Set() };
+let uiState = { expanded: new Set() };
 
 // ============ Утилиты ============
 
@@ -98,8 +98,9 @@ export function renderShoppingTab(container) {
   `;
 
   container.querySelector('#shop-reset-bought').addEventListener('click', () => {
-    if (confirm('Сбросить все галочки «куплено» на неделе ' + uiState.week + '?')) {
-      resetBought(uiState.week);
+    const w = getCurrentWeek();
+    if (confirm('Сбросить все галочки «куплено» на неделе ' + w + '?')) {
+      resetBought(w);
       renderList();
     }
   });
@@ -119,7 +120,7 @@ function renderList() {
   const totalEl = document.getElementById('shop-total');
   if (!listEl) return;
 
-  const week = uiState.week;
+  const week = getCurrentWeek();
   const people = getPeople();
   const purchases = getPurchases(week);
   const { agg, skipped } = aggregate(week);
@@ -301,11 +302,4 @@ function recomputeTotals(entries, week, purchases) {
   uiState._totalSum = sum;
   uiState._noPriceCount = noPrice;
   uiState._atHomeCount = atHome;
-}
-
-// ============ Внешний API ============
-
-export function setShoppingWeek(week) {
-  uiState.week = week;
-  uiState.expanded.clear();
 }
