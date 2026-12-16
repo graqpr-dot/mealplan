@@ -18,9 +18,9 @@ function convertToBaseUnit(qty, fromUnit, product) {
   if (to === 'г' && fromUnit === 'кг') return qty * 1000;
   if (to === 'л' && fromUnit === 'мл') return qty / 1000;
   if (to === 'мл' && fromUnit === 'л') return qty * 1000;
-  if (to === 'кг' && fromUnit === 'мл') return qty / 1000; // 1 мл ≈ 1 г
+  if (to === 'кг' && fromUnit === 'мл') return qty / 1000;
   if (to === 'кг' && fromUnit === 'л') return qty;
-  if (to === 'л' && fromUnit === 'г') return qty / 1000; // 1 г ≈ 1 мл
+  if (to === 'л' && fromUnit === 'г') return qty / 1000;
   if (to === 'л' && fromUnit === 'кг') return qty;
   return null;
 }
@@ -139,7 +139,6 @@ function renderList() {
     ${skipped > 0 ? `<div class="muted" style="color:var(--warn)">${skipped} ингредиент(ов) не переведены в единицы продуктов</div>` : ''}
   `;
 
-  // Группировка: категория → perishable (true/false)
   const groups = {};
   entries.forEach(e => {
     const cat = e.product.category || 'other';
@@ -152,13 +151,6 @@ function renderList() {
   const orderedCats = cats.filter(c => groups[c.slug])
     .concat(Object.keys(groups).filter(s => !cats.find(c => c.slug === s))
       .map(s => ({ slug: s, name: 'Прочее', order: 999 })));
-
-  const catOrder = {};
-  getCategories().forEach(c => { catOrder[c.slug] = c.order; });
-
-  let totalSum = 0;
-  let noPriceCount = 0;
-  let atHomeCount = 0;
 
   const html = orderedCats.map(cat => {
     const g = groups[cat.slug];
@@ -173,11 +165,7 @@ function renderList() {
       return `
         <div class="shopping-subsection">
           <div class="shopping-subtitle">${title}</div>
-          ${list.map(e => renderRow(e, week, purchases, (sum, noPrice, atHome) => {
-            totalSum += sum;
-            if (noPrice) noPriceCount++;
-            if (atHome) atHomeCount++;
-          })).join('')}
+          ${list.map(e => renderRow(e, week, purchases)).join('')}
         </div>
       `;
     };
@@ -192,10 +180,6 @@ function renderList() {
   }).join('');
 
   listEl.innerHTML = html;
-
-  // Пересчёт суммы — нужно вызвать renderRow с коллбэком ещё раз
-  // (см. renderRow ниже — она возвращает html и вызывает callback)
-  // Поэтому пересчитаем сумму по данным
   recomputeTotals(entries, week, purchases);
 
   totalEl.innerHTML = `
@@ -207,7 +191,6 @@ function renderList() {
   `;
 
   // Обработчики
-    // Обработчики
   listEl.querySelectorAll('.bought-check').forEach(cb => {
     cb.addEventListener('click', e => e.stopPropagation());
     cb.addEventListener('change', e => {
@@ -241,7 +224,8 @@ function renderList() {
     });
   });
 }
-function renderRow(e, week, purchases, _ignored) {
+
+function renderRow(e, week, purchases) {
   const { product, qty, sources } = e;
   const bought = !!(purchases[product.slug]?.bought);
   const atHome = !!product.atHome;
