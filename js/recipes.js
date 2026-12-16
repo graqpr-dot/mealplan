@@ -1,4 +1,3 @@
-
 import {
   getRecipes, getRecipe, getProducts, getProduct, getCategories, getCategory,
   addProduct, addRecipe, updateRecipe, deleteRecipe,
@@ -56,6 +55,27 @@ function parseIngredientsText(text) {
   return text.split(/[,;\n]+/).map(parseIngredientLine).filter(Boolean);
 }
 
+function formatNum(v) {
+  const r = Math.round(v * 100) / 100;
+  return String(r).replace('.', ',');
+}
+
+function scaleIngText(ingText, multiplier) {
+  if (!ingText) return '';
+  if (multiplier === 1) return ingText;
+  const parsed = parseIngredientsText(ingText);
+  if (!parsed.length) return ingText;
+  return parsed.map(p => {
+    if (p.qty != null && p.qty > 0 && p.unit) {
+      return `${p.name} ${formatNum(p.qty * multiplier)} ${p.unit}`;
+    }
+    if (p.qty != null && p.qty > 0 && !p.unit) {
+      return `${p.name} ${formatNum(p.qty * multiplier)}`;
+    }
+    return p.raw;
+  }).join(', ');
+}
+
 function findProductByName(name) {
   const n = (name || '').toLowerCase().trim();
   if (!n) return null;
@@ -97,32 +117,43 @@ function normStr(s) {
   return (s || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
 }
 
-// Сопоставление рецептов с блюдами из текущего плана
-function getRecipeSlugsInPlan(week) {
-  const set = new Set();
-  const allRecipes = getRecipes();
-  const positions = getPlanPositions(week);
+// ============ Связь рецепта с планом ============
+
+function getRecipePlanStats(recipe, week) {
+  const positions = getPlanPositions(week).filter(p => p.enabled !== false);
+  let totalServings = 0;
+  const days = new Set();
+  const details = [];
 
   positions.forEach(pos => {
     const dish = getDish(pos.dishSlug);
     if (!dish) return;
+    const matches =
+      dish.recipeSlug === recipe.slug ||
+      dish.slug === recipe.slug ||
+      normStr(dish.name) === normStr(recipe.name);
+    if (!matches) return;
 
-    if (dish.recipeSlug) {
-      set.add(dish.recipeSlug);
-    }
-
-    allRecipes.forEach(r => {
-      if (
-        r.slug === dish.slug ||
-        r.slug === dish.recipeSlug ||
-        normStr(r.name) === normStr(dish.name)
-      ) {
-        set.add(r.slug);
-      }
-    });
+    totalServings += pos.servings;
+    days.add(pos.day);
+    details.push(`${pos.day} (${pos.meal}) — ${pos.servings} порц.`);
   });
 
-  return set;
+  return {
+    totalServings,
+    daysCount: days.size,
+    details,
+  };
+}
+
+function getPlanRecipeStatsMap(week) {
+  const map = {};
+  const allRecipes = getRecipes();
+  allRecipes.forEach(r => {
+    const stats = getRecipePlanStats(r, week);
+    if (stats.totalServings > 0) map[r.slug] = stats;
+  });
+  return map;
 }
 
 // ============ Вкладка ============
@@ -185,7 +216,8 @@ function renderRecipeList() {
   if (!listEl) return;
 
   const week = getCurrentWeek();
-  const planRecipeSlugs = getRecipeSlugsInPlan(week);
+  const statsMap = getPlanRecipeStatsMap(week);
+  const planRecipeSlugs = new Set(Object.keys(statsMap));
 
   const infoEl = document.getElementById('rec-plan-info');
   if (infoEl) {
@@ -211,10 +243,11 @@ function renderRecipeList() {
   }
 
   listEl.innerHTML = items.map(r => {
-    const inPlan = planRecipeSlugs.has(r.slug);
+    const stat = statsMap[r.slug];
+    const inPlan = !!stat;
     const imported = !!findDishByRecipe(r.slug);
     const badges = [];
-    if (inPlan) badges.push('<span class="badge" style="background:#dcfce7;color:#166534">в плане</span>');
+    if (inPlan) badges.push(`<span class="badge" style="background:#dcfce7;color:#166534">в плане · ${stat.totalServings} порц.</span>`);
     if (imported) badges.push('<span class="badge" style="background:#e0f2fe;color:#0369a1">в блюдах</span>');
     if (r.source === 'manual') badges.push('<span class="badge">моё</span>');
 
@@ -222,7 +255,7 @@ function renderRecipeList() {
       <div class="card-row" data-slug="${r.slug}">
         <div class="card-row-main">
           <div class="card-row-title">${escapeHtml(r.name)}</div>
-          <div class="card-row-sub">${escapeHtml(r.type || '')}${r.time ? ' · ' + escapeHtml(r.time) : ''} · на ${r.baseServings || 1} порц.</div>
+          <div class="card-row-sub">${escapeHtml(r.type || '')}${r.time ? ' · ' + escapeHtml(r.time) : ''} · рецепт на ${r.baseServings || 1} порц.</div>
         </div>
         <div class="card-row-badges">${badges.join('')}</div>
       </div>
@@ -244,17 +277,40 @@ function openRecipeView(slug) {
   const recipe = getRecipe(slug);
   if (!recipe) { toast('Рецепт не найден', 'error'); return; }
 
+  const week = getCurrentWeek();
+  const stats = getRecipePlanStats(recipe, week);
+  const base = recipe.baseServings || 1;
+  const hasPlan = stats.totalServings > 0;
+  const multiplier = hasPlan ? stats.totalServings / base : 1;
+  const scaledText = hasPlan ? scaleIngText(recipe.ingText, multiplier) : (recipe.ingText || '—');
+
   const importedDish = findDishByRecipe(recipe.slug);
   const content = document.createElement('div');
   content.className = 'form';
   content.innerHTML = `
     <div class="muted" style="font-size:13px">
-      ${escapeHtml(recipe.type || '')}${recipe.time ? ' · ' + escapeHtml(recipe.time) : ''} · на ${recipe.baseServings || 1} порц.
+      ${escapeHtml(recipe.type || '')}${recipe.time ? ' · ' + escapeHtml(recipe.time) : ''} · рецепт на ${base} порц.
     </div>
-    <div class="form-section-title">Ингредиенты</div>
-    <div style="white-space:pre-wrap;font-size:14px">${escapeHtml(recipe.ingText || '—')}</div>
+
+    ${hasPlan ? `
+      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 10px;font-size:13px">
+        <div><b>В плане на неделю ${week}:</b> ${stats.daysCount} дн. · всего ${stats.totalServings} порц.${
+          multiplier !== 1 ? ` <span class="muted">(пересчёт ×${formatNum(multiplier)} от рецепта)</span>` : ''
+        }</div>
+        <div class="muted" style="font-size:11px;margin-top:3px">${escapeHtml(stats.details.join('; '))}</div>
+      </div>
+    ` : `
+      <div class="muted" style="font-size:12px">В плане на неделю ${week} этого блюда нет — показан исходный рецепт на ${base} порц.</div>
+    `}
+
+    <div class="form-section-title">
+      Ингредиенты ${hasPlan ? `(пересчитано на ${stats.totalServings} порц.)` : `(на ${base} порц.)`}
+    </div>
+    <div style="white-space:pre-wrap;font-size:14px">${escapeHtml(scaledText)}</div>
+
     <div class="form-section-title">Приготовление</div>
     <div style="white-space:pre-wrap;font-size:14px">${escapeHtml(recipe.instructions || '—')}</div>
+
     ${importedDish ? `<div class="muted" style="color:var(--success)">Уже импортирован в блюдо: «${escapeHtml(importedDish.name)}»</div>` : ''}
   `;
 
@@ -398,7 +454,7 @@ function openImportModal(recipe) {
   content.className = 'form';
   content.innerHTML = `
     <div class="muted" style="font-size:13px">
-      Рецепт на ${baseServings} порц. Количества ниже пересчитаны на 1 порцию.
+      Рецепт на ${baseServings} порц. Количества ниже пересчитаны на 1 порцию (так хранится блюдо в базе).
     </div>
     <div id="imp-rows"></div>
     <button type="button" class="btn" id="imp-add-row">+ Добавить строку</button>
