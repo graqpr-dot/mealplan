@@ -3,6 +3,7 @@ import {
   getPlanPositions, addPlanPosition, updatePlanPosition, deletePlanPosition,
   clearWeekPlan, generatePlanId,
   getCurrentWeek, setCurrentWeek,
+  updateWeekServings,
 } from './storage.js';
 import { calcDishNutrition } from './dishes.js';
 import { toast, openModal, closeModal, escapeHtml } from './ui.js';
@@ -136,8 +137,20 @@ export function renderPlanTab(container) {
   });
   container.querySelector('#people-input').addEventListener('change', e => {
     const n = parseInt(e.target.value, 10);
-    if (n > 0) { setPeople(n); renderGrid(); }
-    else e.target.value = getPeople();
+    const old = getPeople();
+
+    if (!(n > 0)) { e.target.value = old; return; }
+    if (n === old) return;
+
+    setPeople(n);
+    const week = getCurrentWeek();
+    const positions = getPlanPositions(week);
+
+    if (positions.length > 0) {
+      const ok = confirm(`Обновить порции во всех позициях недели ${week} на ${n} чел.?`);
+      if (ok) updateWeekServings(week, n);
+    }
+    renderGrid();
   });
   container.querySelector('#week-clear').addEventListener('click', () => {
     const w = getCurrentWeek();
@@ -245,14 +258,20 @@ function renderGrid() {
       toggleDay(btn.dataset.day);
     });
   });
+
   grid.querySelectorAll('.day-header').forEach(header => {
-    header.addEventListener('click', () => {
+    header.addEventListener('click', (e) => {
+      if (e.target.closest('.day-collapse-btn')) return;
       const day = header.closest('.day-card').dataset.day;
       toggleDay(day);
     });
   });
+
   grid.querySelectorAll('.meal-add').forEach(btn => {
-    btn.addEventListener('click', () => openPositionForm(null, btn.dataset.day, btn.dataset.meal));
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openPositionForm(null, btn.dataset.day, btn.dataset.meal);
+    });
   });
   grid.querySelectorAll('.position').forEach(el => {
     el.querySelector('.position-main').addEventListener('click', () => {

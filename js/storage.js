@@ -302,3 +302,9 @@ export function setCurrentWeek(n) {
   state.settings.currentWeek = n;
   saveState();
 }
+export function updateWeekServings(week, servings) {
+  (state.plan || []).forEach(p => {
+    if (p.week === week) p.servings = servings;
+  });
+  saveState();
+}
