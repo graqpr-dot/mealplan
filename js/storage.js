@@ -308,3 +308,37 @@ export function updateWeekServings(week, servings) {
   });
   saveState();
 }
+// ============ Экспорт / Импорт / Сброс ============
+
+export function exportState() {
+  return JSON.stringify(state, null, 2);
+}
+
+export function importState(jsonStr) {
+  try {
+    const parsed = JSON.parse(jsonStr);
+    if (!parsed || typeof parsed !== 'object' ||
+        !Array.isArray(parsed.products) || !Array.isArray(parsed.dishes)) {
+      return { ok: false, error: 'Некорректный формат файла базы' };
+    }
+    state = parsed;
+    if (!state.categories) state.categories = [];
+    if (!state.plan) state.plan = [];
+    if (!state.purchases) state.purchases = {};
+    if (!state.recipes) state.recipes = [];
+    if (!state.settings) state.settings = {};
+    if (!state.settings.people) state.settings.people = 2;
+    if (!state.settings.defaultUnit) state.settings.defaultUnit = 'кг';
+    if (!state.settings.currentWeek) state.settings.currentWeek = 1;
+    saveState();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: 'Ошибка чтения JSON: ' + e.message };
+  }
+}
+
+export function resetToSeed(seedData) {
+  state = null;
+  localStorage.removeItem(STORAGE_KEY);
+  return initStateFromSeed(seedData);
+}

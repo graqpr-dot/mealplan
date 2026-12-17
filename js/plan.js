@@ -123,8 +123,10 @@ export function renderPlanTab(container) {
       </div>
     </div>
     <div class="toolbar">
+      <button class="btn btn-ghost" id="week-copy-prev">Скопировать прошлую неделю</button>
       <button class="btn btn-ghost" id="week-clear">Очистить неделю</button>
     </div>
+    <div id="plan-summary"></div>
     <div id="plan-grid"></div>
   `;
 
@@ -158,6 +160,27 @@ export function renderPlanTab(container) {
       clearWeekPlan(w);
       renderGrid();
     }
+  });
+  container.querySelector('#week-copy-prev').addEventListener('click', () => {
+    const w = getCurrentWeek();
+    if (w <= 1) { toast('Это первая неделя — копировать нечего', 'error'); return; }
+    const prev = getPlanPositions(w - 1);
+    if (prev.length === 0) { toast('На прошлой неделе нет позиций', 'error'); return; }
+    const curr = getPlanPositions(w);
+    if (curr.length > 0 && !confirm('Текущая неделя не пустая. Добавить позиции из прошлой недели?')) return;
+    prev.forEach(p => {
+      addPlanPosition({
+        id: generatePlanId(),
+        week: w,
+        day: p.day,
+        meal: p.meal,
+        dishSlug: p.dishSlug,
+        servings: p.servings,
+        enabled: p.enabled,
+      });
+    });
+    toast(`Скопировано позиций: ${prev.length}`, 'success');
+    renderGrid();
   });
 
   updateWeekLabel();
@@ -204,6 +227,35 @@ function toggleDay(day) {
   else uiState.collapsed.add(day);
   renderGrid();
 }
+function calcWeekSummary(positions, people) {
+  const ppl = people > 0 ? people : 1;
+  let daysWithData = 0;
+  let totalKcal = 0, totalP = 0, totalF = 0, totalC = 0;
+  let incomplete = false;
+
+  DAYS.forEach(day => {
+    const dayPos = positions.filter(p => p.day === day);
+    const n = calcDayNutrition(dayPos);
+    if (n.hasAny) {
+      daysWithData++;
+      if (!n.complete) incomplete = true;
+      if (n.kcal != null) totalKcal += n.kcal / ppl;
+      if (n.protein != null) totalP += n.protein / ppl;
+      if (n.fat != null) totalF += n.fat / ppl;
+      if (n.carbs != null) totalC += n.carbs / ppl;
+    }
+  });
+
+  if (daysWithData === 0) return null;
+  return {
+    days: daysWithData,
+    avgKcal: Math.round(totalKcal / daysWithData / 10) * 10,
+    avgP: Math.round(totalP / daysWithData),
+    avgF: Math.round(totalF / daysWithData),
+    avgC: Math.round(totalC / daysWithData),
+    incomplete,
+  };
+}
 
 function renderGrid() {
   const grid = document.getElementById('plan-grid');
@@ -211,6 +263,23 @@ function renderGrid() {
 
   const positions = getPlanPositions(getCurrentWeek());
   const people = getPeople();
+  const summaryEl = document.getElementById('plan-summary');
+  if (summaryEl) {
+    const sum = calcWeekSummary(positions, people);
+    if (!sum) {
+      summaryEl.innerHTML = '';
+    } else {
+      summaryEl.innerHTML = `
+        <div class="summary-card">
+          <div><b>Сводка недели</b> (дней с планом: ${sum.days})</div>
+          <div class="muted" style="font-size:13px">
+            В среднем на человека в день: ≈ ${sum.avgKcal} ккал · Б ${sum.avgP} · Ж ${sum.avgF} · У ${sum.avgC}
+            ${sum.incomplete ? ' <span style="color:var(--warn)">(неполные данные)</span>' : ''}
+          </div>
+        </div>
+      `;
+    }
+  }
 
   grid.innerHTML = DAYS.map(day => {
     const dayPositions = positions.filter(p => p.day === day);

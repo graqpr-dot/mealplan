@@ -1,4 +1,4 @@
-const CACHE = 'mealplan-v20';
+const CACHE = 'mealplan-v21';
 const ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const ASSETS = [
   './js/plan.js',
   './js/shopping.js',
   './js/recipes.js',
+  './js/settings.js',
   './js/ui.js',
 ];
 

@@ -182,7 +182,9 @@ function openDishForm(slug) {
   }
 
   // рабочая копия ингредиентов
+    // рабочая копия ингредиентов
   let ingredients = dish.ingredients.map(i => ({ ...i }));
+  let lastBase = dish.baseServings || 1;
 
   const content = document.createElement('div');
   content.className = 'form';
@@ -252,6 +254,29 @@ function openDishForm(slug) {
       { label: 'Сохранить', className: 'btn-primary', onClick: save },
     ],
   });
+    // Пересчёт ингредиентов при изменении baseServings
+  const baseInput = content.querySelector('#d-base');
+  if (baseInput) {
+    baseInput.addEventListener('change', () => {
+      const newBase = parseFloat(baseInput.value);
+      if (!(newBase > 0) || newBase === lastBase) return;
+
+      if (ingredients.length > 0) {
+        const factor = newBase / lastBase;
+        const ok = confirm(
+          `Пересчитать ингредиенты?\nБыло на ${lastBase} порц., станет на ${newBase} (×${Math.round(factor * 100) / 100}).`
+        );
+        if (ok) {
+          ingredients.forEach(ing => {
+            if (ing.qty != null) ing.qty = Math.round(ing.qty * factor * 100) / 100;
+          });
+          renderIngredients();
+          renderNutrition();
+        }
+      }
+      lastBase = newBase;
+    });
+  }
 
   // --- Ингредиенты ---
 

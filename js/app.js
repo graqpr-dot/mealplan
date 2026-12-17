@@ -5,13 +5,15 @@ import { renderDishesTab } from './dishes.js';
 import { renderPlanTab } from './plan.js';
 import { renderShoppingTab } from './shopping.js';
 import { renderRecipesTab, openRecipeBySlug } from './recipes.js';
+import { renderSettingsTab } from './settings.js';
 
 const TABS = {
-  products: { title: 'Продукты', render: renderProductsTab },
-  dishes:   { title: 'Блюда',    render: renderDishesTab },
-  plan:     { title: 'План',     render: renderPlanTab },
-  shopping: { title: 'Закупка',  render: renderShoppingTab },
-  recipes:  { title: 'Рецепты',  render: renderRecipesTab },
+  products: { title: 'Продукты',  render: renderProductsTab },
+  dishes:   { title: 'Блюда',     render: renderDishesTab },
+  plan:     { title: 'План',      render: renderPlanTab },
+  shopping: { title: 'Закупка',   render: renderShoppingTab },
+  recipes:  { title: 'Рецепты',   render: renderRecipesTab },
+  settings: { title: 'Настройки', render: renderSettingsTab },
 };
 
 let currentTab = 'products';
