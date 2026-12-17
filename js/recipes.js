@@ -322,11 +322,17 @@ function openRecipeView(slug) {
 
   const actions = [
     { label: 'Закрыть', className: 'btn-ghost', onClick: closeModal },
-    { label: 'Импортировать в блюда', className: 'btn-primary', onClick: () => {
+  ];
+  if (!importedDish) {
+    actions.push({
+      label: 'Импортировать в блюда',
+      className: 'btn-primary',
+      onClick: () => {
         closeModal();
         openImportModal(recipe);
-      } },
-  ];
+      },
+    });
+  }
 
   const modal = openModal({
     title: recipe.name,

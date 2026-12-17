@@ -1,5 +1,5 @@
 import {
-  getDishes, getDish, getPeople, setPeople,
+  getDishes, getDish, getRecipes, getPeople, setPeople,
   getPlanPositions, addPlanPosition, updatePlanPosition, deletePlanPosition,
   clearWeekPlan, generatePlanId,
   getCurrentWeek, setCurrentWeek,
@@ -26,6 +26,22 @@ function plural(n, one, few, many) {
   if (m10 === 1 && m100 !== 11) return one;
   if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return few;
   return many;
+}
+
+function normStr(s) {
+  return (s || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+}
+
+function findRecipeForDish(dish) {
+  if (!dish) return null;
+  const recipes = getRecipes();
+  if (dish.recipeSlug) {
+    const r = recipes.find(x => x.slug === dish.recipeSlug);
+    if (r) return r;
+  }
+  return recipes.find(r =>
+    r.slug === dish.slug || normStr(r.name) === normStr(dish.name)
+  ) || null;
 }
 
 function calcPositionNutrition(dish, servings) {
@@ -109,6 +125,36 @@ function formatDayNutrition(n, people) {
   return { main, sub };
 }
 
+function calcWeekSummary(positions, people) {
+  const ppl = people > 0 ? people : 1;
+  let daysWithData = 0;
+  let totalKcal = 0, totalP = 0, totalF = 0, totalC = 0;
+  let incomplete = false;
+
+  DAYS.forEach(day => {
+    const dayPos = positions.filter(p => p.day === day);
+    const n = calcDayNutrition(dayPos);
+    if (n.hasAny) {
+      daysWithData++;
+      if (!n.complete) incomplete = true;
+      if (n.kcal != null) totalKcal += n.kcal / ppl;
+      if (n.protein != null) totalP += n.protein / ppl;
+      if (n.fat != null) totalF += n.fat / ppl;
+      if (n.carbs != null) totalC += n.carbs / ppl;
+    }
+  });
+
+  if (daysWithData === 0) return null;
+  return {
+    days: daysWithData,
+    avgKcal: Math.round(totalKcal / daysWithData / 10) * 10,
+    avgP: Math.round(totalP / daysWithData),
+    avgF: Math.round(totalF / daysWithData),
+    avgC: Math.round(totalC / daysWithData),
+    incomplete,
+  };
+}
+
 export function renderPlanTab(container) {
   container.innerHTML = `
     <div class="toolbar" style="justify-content:space-between;align-items:center">
@@ -140,7 +186,6 @@ export function renderPlanTab(container) {
   container.querySelector('#people-input').addEventListener('change', e => {
     const n = parseInt(e.target.value, 10);
     const old = getPeople();
-
     if (!(n > 0)) { e.target.value = old; return; }
     if (n === old) return;
 
@@ -153,13 +198,6 @@ export function renderPlanTab(container) {
       if (ok) updateWeekServings(week, n);
     }
     renderGrid();
-  });
-  container.querySelector('#week-clear').addEventListener('click', () => {
-    const w = getCurrentWeek();
-    if (confirm('Очистить неделю ' + w + '?')) {
-      clearWeekPlan(w);
-      renderGrid();
-    }
   });
   container.querySelector('#week-copy-prev').addEventListener('click', () => {
     const w = getCurrentWeek();
@@ -182,6 +220,13 @@ export function renderPlanTab(container) {
     toast(`Скопировано позиций: ${prev.length}`, 'success');
     renderGrid();
   });
+  container.querySelector('#week-clear').addEventListener('click', () => {
+    const w = getCurrentWeek();
+    if (confirm('Очистить неделю ' + w + '?')) {
+      clearWeekPlan(w);
+      renderGrid();
+    }
+  });
 
   updateWeekLabel();
   renderGrid();
@@ -195,6 +240,7 @@ function updateWeekLabel() {
 function renderPosition(p) {
   const dish = getDish(p.dishSlug);
   const dishName = dish ? dish.name : '⚠ Блюдо удалено';
+  const recipe = dish ? findRecipeForDish(dish) : null;
 
   let nutritionText = '';
   if (dish) {
@@ -215,9 +261,12 @@ function renderPosition(p) {
         <div class="position-title">${escapeHtml(dishName)}</div>
         <div class="position-sub">${servingsText}${nutritionText ? ' · ' + nutritionText : ''}</div>
       </div>
-      <label class="position-toggle">
-        <input type="checkbox" ${p.enabled ? 'checked' : ''}>
-      </label>
+      <div class="position-right">
+        ${recipe ? `<button type="button" class="btn btn-ghost recipe-view-btn" data-recipe="${escapeHtml(recipe.slug)}" title="Открыть рецепт">📖</button>` : ''}
+        <label class="position-toggle">
+          <input type="checkbox" ${p.enabled ? 'checked' : ''}>
+        </label>
+      </div>
     </div>
   `;
 }
@@ -227,35 +276,6 @@ function toggleDay(day) {
   else uiState.collapsed.add(day);
   renderGrid();
 }
-function calcWeekSummary(positions, people) {
-  const ppl = people > 0 ? people : 1;
-  let daysWithData = 0;
-  let totalKcal = 0, totalP = 0, totalF = 0, totalC = 0;
-  let incomplete = false;
-
-  DAYS.forEach(day => {
-    const dayPos = positions.filter(p => p.day === day);
-    const n = calcDayNutrition(dayPos);
-    if (n.hasAny) {
-      daysWithData++;
-      if (!n.complete) incomplete = true;
-      if (n.kcal != null) totalKcal += n.kcal / ppl;
-      if (n.protein != null) totalP += n.protein / ppl;
-      if (n.fat != null) totalF += n.fat / ppl;
-      if (n.carbs != null) totalC += n.carbs / ppl;
-    }
-  });
-
-  if (daysWithData === 0) return null;
-  return {
-    days: daysWithData,
-    avgKcal: Math.round(totalKcal / daysWithData / 10) * 10,
-    avgP: Math.round(totalP / daysWithData),
-    avgF: Math.round(totalF / daysWithData),
-    avgC: Math.round(totalC / daysWithData),
-    incomplete,
-  };
-}
 
 function renderGrid() {
   const grid = document.getElementById('plan-grid');
@@ -263,6 +283,7 @@ function renderGrid() {
 
   const positions = getPlanPositions(getCurrentWeek());
   const people = getPeople();
+
   const summaryEl = document.getElementById('plan-summary');
   if (summaryEl) {
     const sum = calcWeekSummary(positions, people);
@@ -342,6 +363,12 @@ function renderGrid() {
       openPositionForm(null, btn.dataset.day, btn.dataset.meal);
     });
   });
+  grid.querySelectorAll('.recipe-view-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      window.dispatchEvent(new CustomEvent('open-recipe', { detail: btn.dataset.recipe }));
+    });
+  });
   grid.querySelectorAll('.position').forEach(el => {
     el.querySelector('.position-main').addEventListener('click', () => {
       openPositionForm(el.dataset.id);
@@ -416,22 +443,19 @@ function openPositionForm(id, presetDay, presetMeal) {
         <label>Приём</label>
         <select id="p-meal" class="select">${mealOptions}</select>
       </div>
-      <div class="form-row">
-        <label>Порций</label>
-        <input id="p-servings" class="input" type="number" min="1" step="1" value="${position.servings}">
-      </div>
-      <div class="form-row">
-        <label>Учитывать в закупке</label>
-        <input id="p-enabled" type="checkbox" ${position.enabled ? 'checked' : ''}>
-      </div>
+    </div>
+    <div class="form-row">
+      <label>Порций</label>
+      <input id="p-servings" class="input" type="number" min="1" step="1" value="${position.servings}">
     </div>
     ${isNew ? `
       <div class="form-row">
         <label>Повторить на другие дни</label>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px">
+        <div class="repeat-days">
           ${DAYS.map(d => `
-            <label style="display:flex;align-items:center;gap:4px;font-size:13px">
-              <input type="checkbox" class="p-repeat" value="${d}"> ${d}
+            <label class="repeat-day">
+              <input type="checkbox" class="p-repeat" value="${d}">
+              <span>${d}</span>
             </label>
           `).join('')}
         </div>
@@ -448,12 +472,25 @@ function openPositionForm(id, presetDay, presetMeal) {
     ],
   });
 
+  // Переносим чекбокс «Учитывать в закупке» в шапку модалки
+  const headerEl = modal.querySelector('.modal-header');
+  if (headerEl) {
+    const toggle = document.createElement('label');
+    toggle.className = 'header-toggle';
+    toggle.innerHTML = `
+      <span>В закупке</span>
+      <input type="checkbox" id="p-enabled" ${position.enabled ? 'checked' : ''}>
+    `;
+    headerEl.appendChild(toggle);
+  }
+
   function save() {
     const dishSlug = content.querySelector('#p-dish').value;
     const day = content.querySelector('#p-day').value;
     const meal = content.querySelector('#p-meal').value;
     const servings = parseFloat(content.querySelector('#p-servings').value);
-    const enabled = content.querySelector('#p-enabled').checked;
+    const enabledInput = modal.querySelector('#p-enabled');
+    const enabled = enabledInput ? enabledInput.checked : true;
 
     if (!dishSlug) { toast('Выберите блюдо', 'error'); return; }
     if (!(servings > 0)) { toast('Порций должно быть больше нуля', 'error'); return; }
