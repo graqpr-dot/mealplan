@@ -62,6 +62,7 @@ export function initStateFromSeed(seed) {
       seedVersion: seed.version,
       seedDate: seed.date,
       currentWeek: 1,
+      deletedSeed: [],
     },
   };
   saveState();
@@ -85,8 +86,16 @@ export function updateProduct(slug, patch) {
   saveState();
   return true;
 }
-
+function trackDeletedSeed(type, slug) {
+  if (!state.settings) state.settings = {};
+  if (!state.settings.deletedSeed) state.settings.deletedSeed = [];
+  if (!state.settings.deletedSeed.some(d => d.type === type && d.slug === slug)) {
+    state.settings.deletedSeed.push({ type, slug });
+  }
+}
 export function deleteProduct(slug) {
+  const p = state.products.find(x => x.slug === slug);
+  if (p && p.source === 'seed') trackDeletedSeed('product', slug);
   state.products = state.products.filter(p => p.slug !== slug);
   Object.keys(state.purchases || {}).forEach(w => {
     if (state.purchases[w]) delete state.purchases[w][slug];
@@ -131,6 +140,8 @@ export function updateDish(slug, patch) {
 }
 
 export function deleteDish(slug) {
+  const d = (state.dishes || []).find(x => x.slug === slug);
+  if (d && d.source === 'seed') trackDeletedSeed('dish', slug);
   state.dishes = (state.dishes || []).filter(d => d.slug !== slug);
   saveState();
 }
@@ -211,6 +222,44 @@ export function resetAtHome() {
 }
 function migrateSeed(s, seed) {
   let changed = false;
+    if (s.settings && !s.settings.deletedSeed) {
+    s.settings.deletedSeed = [];
+    changed = true;
+  }
+
+  // Если у seed-записей нет снимка — создать из текущих данных
+  (s.products || []).forEach(p => {
+    if (p.source === 'seed' && !p.seedSnapshot) {
+      p.seedSnapshot = { ...p };
+      delete p.seedSnapshot.atHome;
+      delete p.seedSnapshot.source;
+      delete p.seedSnapshot.seedSnapshot;
+      changed = true;
+    }
+  });
+  (s.dishes || []).forEach(d => {
+    if (d.source === 'seed' && !d.seedSnapshot) {
+      d.seedSnapshot = { ...d };
+      delete d.seedSnapshot.source;
+      delete d.seedSnapshot.seedSnapshot;
+      delete d.seedSnapshot.useManualKcal;
+      delete d.seedSnapshot.useManualMacros;
+      delete d.seedSnapshot.manualKcal;
+      delete d.seedSnapshot.manualProtein;
+      delete d.seedSnapshot.manualFat;
+      delete d.seedSnapshot.manualCarbs;
+      delete d.seedSnapshot.manualNote;
+      changed = true;
+    }
+  });
+  (s.recipes || []).forEach(r => {
+    if (r.source === 'seed' && !r.seedSnapshot) {
+      r.seedSnapshot = { ...r };
+      delete r.seedSnapshot.source;
+      delete r.seedSnapshot.seedSnapshot;
+      changed = true;
+    }
+  });
 
   if (!s.categories.some(c => c.slug === 'fruits')) {
     s.categories.push({ slug: 'fruits', name: 'Фрукты', order: 2.5 });
@@ -288,6 +337,8 @@ export function updateRecipe(slug, patch) {
 }
 
 export function deleteRecipe(slug) {
+  const r = (state.recipes || []).find(x => x.slug === slug);
+  if (r && r.source === 'seed') trackDeletedSeed('recipe', slug);
   state.recipes = (state.recipes || []).filter(r => r.slug !== slug);
   saveState();
 }

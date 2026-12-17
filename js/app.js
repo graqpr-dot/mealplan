@@ -6,6 +6,7 @@ import { renderPlanTab } from './plan.js';
 import { renderShoppingTab } from './shopping.js';
 import { renderRecipesTab, openRecipeBySlug } from './recipes.js';
 import { renderSettingsTab } from './settings.js';
+import { runAutoSeedCheck } from './seedUpdate.js';
 
 const TABS = {
   products: { title: 'Продукты',  render: renderProductsTab },
@@ -55,6 +56,7 @@ function init() {
   });
 
   switchTab(currentTab);
+  runAutoSeedCheck(seedData);
 }
 
 init();

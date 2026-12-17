@@ -5,7 +5,7 @@ import {
 } from './storage.js';
 import * as seed from './seed.js';
 import { toast, escapeHtml } from './ui.js';
-
+import { checkForSeedUpdates, showSeedUpdateModal } from './seedUpdate.js';
 const SEED_DATA = {
   categories: seed.SEED_CATEGORIES,
   products: seed.SEED_PRODUCTS,
@@ -69,8 +69,15 @@ export function renderSettingsTab(container) {
     <div class="settings-section">
       <div class="settings-title">Информация</div>
       <div class="settings-row">
-        <div>Версия seed</div>
-        <div class="muted">${escapeHtml(settings.seedVersion || '—')}</div>
+        <div>
+          <div>Версия seed в базе</div>
+          <div class="muted" style="font-size:12px">В приложении: ${escapeHtml(SEED_DATA.version)}</div>
+        </div>
+        <div class="muted">${escapeHtml(settings.seedVersion || '—')}${settings.seedVersion !== SEED_DATA.version ? ' → ' + escapeHtml(SEED_DATA.version) : ''}</div>
+      </div>
+      <div class="settings-row">
+        <div>Дата сборки seed</div>
+        <div class="muted">${escapeHtml(settings.seedDate || '—')}</div>
       </div>
       <div class="settings-row">
         <div>Дата сборки seed</div>
@@ -83,6 +90,13 @@ export function renderSettingsTab(container) {
       <div class="settings-row">
         <div>Текущая неделя</div>
         <div class="muted">${settings.currentWeek || 1}</div>
+      </div>
+      <div class="settings-row">
+        <div>
+          <div>Обновления стартового набора</div>
+          <div class="muted" style="font-size:12px">Проверить новые продукты, блюда и рецепты</div>
+        </div>
+        <button class="btn" id="set-check-seed">Проверить</button>
       </div>
     </div>
   `;
@@ -139,3 +153,24 @@ export function renderSettingsTab(container) {
     setTimeout(() => location.reload(), 600);
   });
 }
+  container.querySelector('#set-check-seed').addEventListener('click', () => {
+    const plan = checkForSeedUpdates(SEED_DATA);
+    if (!plan.hasUpdates && plan.versionOld === plan.versionNew) {
+      toast('У вас актуальная версия стартового набора', 'success');
+      return;
+    }
+    if (!plan.hasUpdates) {
+      // только версия изменилась
+      const st = getState();
+      if (!st.settings) st.settings = {};
+      st.settings.seedVersion = plan.versionNew;
+      st.settings.seedDate = plan.dateNew;
+      saveState();
+      toast('Стартовый набор актуален (версия обновлена)', 'success');
+      renderSettingsTab(container);
+      return;
+    }
+    showSeedUpdateModal(plan, SEED_DATA, () => {
+      renderSettingsTab(container);
+    });
+  });
