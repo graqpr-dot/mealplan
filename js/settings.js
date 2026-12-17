@@ -1,8 +1,9 @@
 import {
   getState, getPeople, setPeople, saveState,
   exportState, importState, resetToSeed,
-  getSchemaVersion,
+  getSchemaVersion, getTheme, setTheme,
 } from './storage.js';
+import { applyTheme } from './theme.js';
 import * as seed from './seed.js';
 import { toast, escapeHtml } from './ui.js';
 import { checkForSeedUpdates, showSeedUpdateModal } from './seedUpdate.js';
@@ -39,7 +40,17 @@ export function renderSettingsTab(container) {
         </select>
       </div>
     </div>
-
+    <div class="settings-row">
+        <div>
+          <div>Тема оформления</div>
+          <div class="muted" style="font-size:12px">Светлая, тёмная или как в системе</div>
+        </div>
+        <select id="set-theme" class="select" style="width:130px">
+          <option value="auto" ${settings.theme === 'auto' ? 'selected' : ''}>Авто</option>
+          <option value="light" ${settings.theme === 'light' ? 'selected' : ''}>Светлая</option>
+          <option value="dark" ${settings.theme === 'dark' ? 'selected' : ''}>Тёмная</option>
+        </select>
+      </div>
     <div class="settings-section">
       <div class="settings-title">База данных</div>
       <div class="settings-row">
@@ -100,7 +111,11 @@ export function renderSettingsTab(container) {
       </div>
     </div>
   `;
-
+  container.querySelector('#set-theme').addEventListener('change', e => {
+    setTheme(e.target.value);
+    applyTheme(e.target.value);
+    toast('Тема изменена', 'success');
+  });
   container.querySelector('#set-people').addEventListener('change', e => {
     const n = parseInt(e.target.value, 10);
     if (n > 0) { setPeople(n); toast('Сохранено', 'success'); }
@@ -159,7 +174,7 @@ export function renderSettingsTab(container) {
       return;
     }
     if (!plan.hasUpdates) {
-      // только версия изменилась
+      // только версия измениласьSS
       const st = getState();
       if (!st.settings) st.settings = {};
       st.settings.seedVersion = plan.versionNew;

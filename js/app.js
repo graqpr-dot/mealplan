@@ -7,6 +7,8 @@ import { renderShoppingTab } from './shopping.js';
 import { renderRecipesTab, openRecipeBySlug } from './recipes.js';
 import { renderSettingsTab } from './settings.js';
 import { runAutoSeedCheck } from './seedUpdate.js';
+import { loadState, initStateFromSeed, getTheme } from './storage.js';
+import { applyTheme } from './theme.js';
 
 const TABS = {
   products: { title: 'Продукты',  render: renderProductsTab },
@@ -66,4 +68,5 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js')
       .catch(err => console.error('SW registration failed', err));
   });
+  applyTheme(getTheme());
 }

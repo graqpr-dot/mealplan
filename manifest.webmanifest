@@ -1,0 +1,19 @@
+{
+  "name": "План питания и закупка",
+  "short_name": "План питания",
+  "description": "Личная база блюд, план на неделю и список покупок",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#f97316",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

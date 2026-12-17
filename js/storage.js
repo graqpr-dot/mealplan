@@ -63,6 +63,7 @@ export function initStateFromSeed(seed) {
       seedDate: seed.date,
       currentWeek: 1,
       deletedSeed: [],
+      theme: 'auto',
     },
   };
   saveState();
@@ -224,6 +225,8 @@ function migrateSeed(s, seed) {
   let changed = false;
     if (s.settings && !s.settings.deletedSeed) {
     s.settings.deletedSeed = [];
+      if (s.settings && !s.settings.theme) {
+    s.settings.theme = 'auto';
     changed = true;
   }
 
@@ -392,4 +395,15 @@ export function resetToSeed(seedData) {
   state = null;
   localStorage.removeItem(STORAGE_KEY);
   return initStateFromSeed(seedData);
+}
+// ============ Тема ============
+
+export function getTheme() {
+  return state?.settings?.theme || 'auto';
+}
+
+export function setTheme(theme) {
+  if (!state.settings) state.settings = {};
+  state.settings.theme = theme;
+  saveState();
 }

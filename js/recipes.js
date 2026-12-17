@@ -10,6 +10,12 @@ import { toast, openModal, closeModal, escapeHtml } from './ui.js';
 
 const DISH_TYPES = ['завтрак', 'обед', 'ужин', 'сладкое', 'перекус'];
 const UNITS = ['г', 'кг', 'мл', 'л', 'шт'];
+function stepForUnit(unit) {
+  if (unit === 'шт') return 1;
+  if (unit === 'кг' || unit === 'л') return 0.1;
+  if (unit === 'г' || unit === 'мл') return 10;
+  return 1;
+}
 
 let uiState = { search: '', type: '', onlyFromPlan: false };
 
@@ -494,8 +500,8 @@ function openImportModal(recipe) {
           <select class="imp-product select" style="flex:2;min-width:120px">
             ${productOptions(r.productSlug)}
           </select>
-          <input class="imp-qty input" type="number" step="0.01" min="0"
-                 style="flex:1;min-width:70px" value="${r.qty ?? ''}">
+          <input class="imp-qty input" type="number" step="${stepForUnit(r.unit)}" min="0"
+                style="flex:1;min-width:70px" value="${r.qty ?? ''}">
           <select class="imp-unit select" style="flex:1;min-width:65px">
             ${UNITS.map(u => `<option value="${u}" ${r.unit === u ? 'selected' : ''}>${u}</option>`).join('')}
           </select>
@@ -524,8 +530,9 @@ function openImportModal(recipe) {
       });
       rowEl.querySelector('.imp-unit').addEventListener('change', e => {
         rows[idx].unit = e.target.value;
-        renderPreview();
-      });
+        rowEl.querySelector('.imp-qty').step = stepForUnit(e.target.value);
+          renderPreview();
+      });;
       rowEl.querySelector('.imp-remove').addEventListener('click', () => {
         rows.splice(idx, 1);
         renderRows();

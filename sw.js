@@ -1,7 +1,9 @@
-const CACHE = 'mealplan-v22';
+const CACHE = 'mealplan-v24';
 const ASSETS = [
   './',
   './index.html',
+  './manifest.webmanifest',
+  './icons/icon.svg',
   './css/styles.css',
   './js/app.js',
   './js/storage.js',
@@ -13,6 +15,7 @@ const ASSETS = [
   './js/recipes.js',
   './js/settings.js',
   './js/seedUpdate.js',
+  './js/theme.js',
   './js/ui.js',
 ];
 

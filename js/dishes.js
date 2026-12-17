@@ -8,6 +8,12 @@ let uiState = { search: '', type: '' };
 
 const DISH_TYPES = ['завтрак', 'обед', 'ужин', 'сладкое', 'перекус'];
 const UNITS = ['г', 'кг', 'мл', 'л', 'шт'];
+function stepForUnit(unit) {
+  if (unit === 'шт') return 1;
+  if (unit === 'кг' || unit === 'л') return 0.1;
+  if (unit === 'г' || unit === 'мл') return 10;
+  return 1;
+}
 
 // ============ Расчёт питательности ============
 
@@ -224,19 +230,19 @@ function openDishForm(slug) {
       <div class="form-grid">
         <div class="form-row">
           <label>Ккал</label>
-          <input id="d-mkcal" class="input" type="number" step="1" value="${dish.manualKcal ?? ''}">
+          <input id="d-mkcal" class="input" type="number" step="10" value="${dish.manualKcal ?? ''}">
         </div>
         <div class="form-row">
           <label>Белки</label>
-          <input id="d-mprotein" class="input" type="number" step="0.1" value="${dish.manualProtein ?? ''}">
+          <input id="d-mprotein" class="input" type="number" step="1" value="${dish.manualProtein ?? ''}">
         </div>
         <div class="form-row">
           <label>Жиры</label>
-          <input id="d-mfat" class="input" type="number" step="0.1" value="${dish.manualFat ?? ''}">
+          <input id="d-mfat" class="input" type="number" step="1" value="${dish.manualFat ?? ''}">
         </div>
         <div class="form-row">
           <label>Углеводы</label>
-          <input id="d-mcarbs" class="input" type="number" step="0.1" value="${dish.manualCarbs ?? ''}">
+          <input id="d-mcarbs" class="input" type="number" step="1" value="${dish.manualCarbs ?? ''}">
         </div>
       </div>
       <div class="form-row">
@@ -304,8 +310,8 @@ function openDishForm(slug) {
       return `
         <div class="ingredient-row" data-idx="${idx}" style="display:flex;gap:6px;align-items:center">
           <select class="ing-product select" style="flex:2">${options}</select>
-          <input class="ing-qty input" type="number" step="0.1" min="0"
-                 style="flex:1;min-width:70px" value="${ing.qty ?? ''}">
+          <input class="ing-qty input" type="number" step="${stepForUnit(ing.unit)}" min="0"
+             style="flex:1;min-width:70px" value="${ing.qty ?? ''}">
           <select class="ing-unit select" style="flex:1;min-width:70px">
             ${UNITS.map(u => `<option value="${u}" ${ing.unit===u?'selected':''}>${u}</option>`).join('')}
           </select>
@@ -328,6 +334,7 @@ function openDishForm(slug) {
       });
       row.querySelector('.ing-unit').addEventListener('change', e => {
         ingredients[idx].unit = e.target.value;
+        row.querySelector('.ing-qty').step = stepForUnit(e.target.value);
         renderNutrition();
       });
       row.querySelector('.ing-remove').addEventListener('click', () => {

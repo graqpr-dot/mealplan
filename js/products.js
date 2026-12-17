@@ -129,7 +129,7 @@ function openProductForm(slug) {
       </div>
       <div class="form-row">
         <label>Цена за единицу</label>
-        <input id="f-price" class="input" type="number" step="0.01" value="${p.price ?? ''}">
+        <input id="f-price" class="input" type="number" step="10" value="${p.price ?? ''}">
       </div>
       <div class="form-row">
         <label>Скоропортящийся</label>
@@ -144,23 +144,23 @@ function openProductForm(slug) {
     <div class="form-grid">
       <div class="form-row">
         <label>Ккал</label>
-        <input id="f-kcal" class="input" type="number" step="0.1" value="${p.kcal100 ?? ''}">
+        <input id="f-kcal" class="input" type="number" step="10" value="${p.kcal100 ?? ''}">
       </div>
       <div class="form-row">
         <label>Белки</label>
-        <input id="f-protein" class="input" type="number" step="0.1" value="${p.protein100 ?? ''}">
-      </div>
+        <input id="f-protein" class="input" type="number" step="1" value="${p.protein100 ?? ''}">
+      </div> 
       <div class="form-row">
         <label>Жиры</label>
-        <input id="f-fat" class="input" type="number" step="0.1" value="${p.fat100 ?? ''}">
+        <input id="f-fat" class="input" type="number" step="1" value="${p.fat100 ?? ''}">
       </div>
       <div class="form-row">
         <label>Углеводы</label>
-        <input id="f-carbs" class="input" type="number" step="0.1" value="${p.carbs100 ?? ''}">
+        <input id="f-carbs" class="input" type="number" step="1" value="${p.carbs100 ?? ''}">
       </div>
       <div class="form-row" id="f-piece-row" style="${p.unit==='шт'?'':'display:none'}">
         <label>Вес одной штуки, г</label>
-        <input id="f-piece" class="input" type="number" step="1" value="${p.pieceWeight ?? ''}">
+        <input id="f-piece" class="input" type="number" step="10" value="${p.pieceWeight ?? ''}">
       </div>
     </div>
     <div class="form-row">
