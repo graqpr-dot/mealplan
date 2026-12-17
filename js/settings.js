@@ -173,3 +173,4 @@ export function renderSettingsTab(container) {
       renderSettingsTab(container);
     });
   });
+}
