@@ -152,7 +152,6 @@ export function renderSettingsTab(container) {
     toast('Сброшено к стартовому набору', 'success');
     setTimeout(() => location.reload(), 600);
   });
-}
   container.querySelector('#set-check-seed').addEventListener('click', () => {
     const plan = checkForSeedUpdates(SEED_DATA);
     if (!plan.hasUpdates && plan.versionOld === plan.versionNew) {
