@@ -10,14 +10,17 @@ import { toast, openModal, closeModal, escapeHtml } from './ui.js';
 
 const DISH_TYPES = ['завтрак', 'обед', 'ужин', 'сладкое', 'перекус'];
 const UNITS = ['г', 'кг', 'мл', 'л', 'шт'];
+
+let uiState = { search: '', type: '', onlyFromPlan: false };
+
+// ============ Утилиты единиц ============
+
 function stepForUnit(unit) {
   if (unit === 'шт') return 1;
   if (unit === 'кг' || unit === 'л') return 0.1;
   if (unit === 'г' || unit === 'мл') return 10;
   return 1;
 }
-
-let uiState = { search: '', type: '', onlyFromPlan: false };
 
 // ============ Парсер ингредиентов ============
 
@@ -51,7 +54,7 @@ function parseIngredientLine(line) {
   }
 
   let name = raw.replace(usedStr, '').replace(/\s+/g, ' ').trim();
-  name = name.replace(/^[-—:,]+|[-—:,]+$/g, '').trim();
+  name = name.replace(/^[-—:,•*\d.)\s]+|[-—:,•*\s]+$/g, '').trim();
 
   return { raw, name, qty, unit };
 }
@@ -145,11 +148,7 @@ function getRecipePlanStats(recipe, week) {
     details.push(`${pos.day} (${pos.meal}) — ${pos.servings} порц.`);
   });
 
-  return {
-    totalServings,
-    daysCount: days.size,
-    details,
-  };
+  return { totalServings, daysCount: days.size, details };
 }
 
 function getPlanRecipeStatsMap(week) {
@@ -160,6 +159,121 @@ function getPlanRecipeStatsMap(week) {
     if (stats.totalServings > 0) map[r.slug] = stats;
   });
   return map;
+}
+
+// ============ Разбор полного текста рецепта ============
+
+function guessType(text) {
+  const t = (text || '').toLowerCase();
+  if (/(завтрак|каша|овсян|сырник|омлет|блин|творог)/.test(t)) return 'завтрак';
+  if (/(суп|борщ|щи|солянк|рассольник)/.test(t)) return 'обед';
+  if (/(салат|перекус)/.test(t)) return 'перекус';
+  if (/(десерт|сладк|торт|печень|запеканк|панкейк|шарлотк|кекс)/.test(t)) return 'сладкое';
+  if (/(ужин|запеч|котлет|плов|гуляш|жарк)/.test(t)) return 'ужин';
+  return 'обед';
+}
+
+function parseRecipeText(rawText) {
+  const lines = (rawText || '')
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .filter(Boolean);
+
+  if (lines.length === 0) return null;
+
+  let name = lines[0].replace(/^рецепт[:\s-]+/i, '').trim();
+  if (name.length > 90) name = name.slice(0, 87) + '…';
+
+  let baseServings = 2;
+  let time = '';
+  const allText = lines.join('\n');
+
+  const servMatch = allText.match(/на\s+(\d+(?:[.,]\d+)?)\s*порц/i)
+    || allText.match(/(\d+(?:[.,]\d+)?)\s*порц/i);
+  if (servMatch) {
+    const n = parseFloat(servMatch[1].replace(',', '.'));
+    if (n > 0 && n <= 50) baseServings = n;
+  }
+
+  const timeMatch = allText.match(/(\d+)\s*(мин|минут[ы]?|ч|час[а]?)/i);
+  if (timeMatch) {
+    time = timeMatch[0].trim();
+  }
+
+  const ingredientLines = [];
+  const instructionLines = [];
+  let section = 'unknown'; // 'ingredients' | 'instructions' | 'unknown'
+  let startedInstructions = false;
+
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i];
+    const lower = line.toLowerCase();
+
+    if (/^(ингредиенты|состав|продукты)[:\s]*$/i.test(line) ||
+        lower.startsWith('ингредиенты:') || lower.startsWith('состав:')) {
+      section = 'ingredients';
+      const rest = line.replace(/^(ингредиенты|состав|продукты)[:\s]*/i, '').trim();
+      if (rest) ingredientLines.push(rest);
+      continue;
+    }
+
+    if (/^(приготовление|способ приготовления|инструкция|шаги)[:\s]*$/i.test(line) ||
+        lower.startsWith('приготовление:') || lower.startsWith('способ приготовления:')) {
+      section = 'instructions';
+      startedInstructions = true;
+      const rest = line.replace(/^(приготовление|способ приготовления|инструкция|шаги)[:\s]*/i, '').trim();
+      if (rest) instructionLines.push(rest);
+      continue;
+    }
+
+    if (startedInstructions || section === 'instructions') {
+      instructionLines.push(line);
+      continue;
+    }
+
+    const looksLikeIngredient =
+      /(\d+(?:[.,]\d+)?)\s*(кг|гр|г|мл|л|шт|ст\.?\s*л\.?|ч\.?\s*л\.?|щепотк)/i.test(line) ||
+      /по\s+вкусу/i.test(line);
+
+    if (section === 'ingredients' || looksLikeIngredient) {
+      if (looksLikeIngredient) {
+        ingredientLines.push(line);
+        section = 'ingredients';
+      } else if (section === 'ingredients') {
+        // строка внутри блока ингредиентов без цифр — всё равно добавляем (например, «соль»)
+        if (line.length < 60) ingredientLines.push(line);
+        else { section = 'instructions'; instructionLines.push(line); }
+      }
+      continue;
+    }
+
+    // Строка с порциями/временем в шапке — пропускаем
+    if (/на\s+\d+\s*порц/i.test(line) || /^\d+\s*(мин|час)/i.test(line)) {
+      continue;
+    }
+
+    // Остальное считаем инструкцией
+    instructionLines.push(line);
+  }
+
+  const ingText = ingredientLines
+    .map(l => l.replace(/^[-—•*\d.)\s]+/, '').trim())
+    .filter(Boolean)
+    .join(', ');
+
+  const instructions = instructionLines
+    .map(l => l.replace(/^[-—•*\d.)\s]+/, '').trim())
+    .filter(Boolean)
+    .join('\n');
+
+  return {
+    name,
+    type: guessType(name + ' ' + instructions),
+    time,
+    baseServings,
+    ingText,
+    instructions,
+  };
 }
 
 // ============ Вкладка ============
@@ -177,6 +291,7 @@ export function renderRecipesTab(container) {
           `<option value="${t}" ${uiState.type === t ? 'selected' : ''}>${t}</option>`
         ).join('')}
       </select>
+      <button class="btn" id="rec-import-text">+ Из текста</button>
       <button class="btn btn-primary" id="rec-add">+ Рецепт</button>
     </div>
     <div class="toolbar" style="margin-top:-8px;align-items:center;flex-wrap:wrap;gap:10px">
@@ -201,6 +316,7 @@ export function renderRecipesTab(container) {
     uiState.type = e.target.value; renderRecipeList();
   });
   container.querySelector('#rec-add').addEventListener('click', () => openRecipeForm(null));
+  container.querySelector('#rec-import-text').addEventListener('click', () => openTextImportModal());
 
   container.querySelector('#rec-week-prev').addEventListener('click', () => {
     const w = getCurrentWeek();
@@ -275,6 +391,56 @@ function renderRecipeList() {
 
 export function openRecipeBySlug(slug) {
   openRecipeView(slug);
+}
+
+// ============ Импорт из текста ============
+
+function openTextImportModal() {
+  const content = document.createElement('div');
+  content.className = 'form';
+  content.innerHTML = `
+    <div class="muted" style="font-size:13px">
+      Вставьте текст рецепта: первая строка — название, далее ингредиенты с количеством и единицами, затем приготовление.
+    </div>
+    <div class="form-row">
+      <label>Текст рецепта</label>
+      <textarea id="ti-text" class="input" rows="12" placeholder="Куриный суп с лапшой
+На 4 порции, 40 минут
+
+Ингредиенты:
+- куриные бёдра 400 г
+- картофель 3 шт
+- морковь 1 шт
+- лук 1 шт
+- вермишель 100 г
+- соль по вкусу
+
+Приготовление:
+Залить курицу водой, варить 20 минут..."></textarea>
+    </div>
+  `;
+
+  openModal({
+    title: 'Импорт рецепта из текста',
+    content,
+    actions: [
+      { label: 'Отмена', className: 'btn-ghost', onClick: closeModal },
+      { label: 'Разобрать', className: 'btn-primary', onClick: () => {
+          const raw = content.querySelector('#ti-text').value.trim();
+          if (!raw) { toast('Вставьте текст рецепта', 'error'); return; }
+
+          const parsed = parseRecipeText(raw);
+          if (!parsed || !parsed.name) {
+            toast('Не удалось разобрать текст', 'error');
+            return;
+          }
+
+          closeModal();
+          openRecipeForm(null, parsed);
+        }
+      },
+    ],
+  });
 }
 
 // ============ Карточка рецепта ============
@@ -373,10 +539,18 @@ function openRecipeView(slug) {
 
 // ============ Форма рецепта ============
 
-function openRecipeForm(slug) {
+function openRecipeForm(slug, preset = null) {
   const isNew = !slug;
   const r = isNew
-    ? { slug: '', name: '', type: 'обед', time: '', baseServings: 2, ingText: '', instructions: '' }
+    ? {
+        slug: '',
+        name: preset?.name || '',
+        type: preset?.type || 'обед',
+        time: preset?.time || '',
+        baseServings: preset?.baseServings || 2,
+        ingText: preset?.ingText || '',
+        instructions: preset?.instructions || '',
+      }
     : { ...getRecipe(slug) };
 
   if (!r || (!isNew && !r.slug)) { toast('Рецепт не найден', 'error'); return; }
@@ -517,7 +691,7 @@ function openImportModal(recipe) {
             ${productOptions(r.productSlug)}
           </select>
           <input class="imp-qty input" type="number" step="${stepForUnit(r.unit)}" min="0"
-                style="flex:1;min-width:70px" value="${r.qty ?? ''}">
+                 style="flex:1;min-width:70px" value="${r.qty ?? ''}">
           <select class="imp-unit select" style="flex:1;min-width:65px">
             ${UNITS.map(u => `<option value="${u}" ${r.unit === u ? 'selected' : ''}>${u}</option>`).join('')}
           </select>
@@ -547,8 +721,8 @@ function openImportModal(recipe) {
       rowEl.querySelector('.imp-unit').addEventListener('change', e => {
         rows[idx].unit = e.target.value;
         rowEl.querySelector('.imp-qty').step = stepForUnit(e.target.value);
-          renderPreview();
-      });;
+        renderPreview();
+      });
       rowEl.querySelector('.imp-remove').addEventListener('click', () => {
         rows.splice(idx, 1);
         renderRows();
