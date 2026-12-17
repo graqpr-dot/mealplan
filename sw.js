@@ -1,4 +1,4 @@
-const CACHE = 'mealplan-v28';
+const CACHE = 'mealplan-v29';
 const ASSETS = [
   './',
   './index.html',

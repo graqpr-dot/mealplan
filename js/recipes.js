@@ -288,7 +288,11 @@ function openRecipeView(slug) {
   const base = recipe.baseServings || 1;
   const hasPlan = stats.totalServings > 0;
   const multiplier = hasPlan ? stats.totalServings / base : 1;
-  const scaledText = hasPlan ? scaleIngText(recipe.ingText, multiplier) : (recipe.ingText || '—');
+
+  const onePortionText = scaleIngText(recipe.ingText, 1 / base);
+  const scaledText = hasPlan
+    ? scaleIngText(recipe.ingText, multiplier)
+    : (recipe.ingText || '—');
 
   const importedDish = findDishByRecipe(recipe.slug);
   const content = document.createElement('div');
@@ -309,10 +313,16 @@ function openRecipeView(slug) {
       <div class="muted" style="font-size:12px">В плане на неделю ${week} этого блюда нет — показан исходный рецепт на ${base} порц.</div>
     `}
 
-    <div class="form-section-title">
-      Ингредиенты ${hasPlan ? `(пересчитано на ${stats.totalServings} порц.)` : `(на ${base} порц.)`}
-    </div>
-    <div style="white-space:pre-wrap;font-size:14px">${escapeHtml(scaledText)}</div>
+    <div class="form-section-title">Ингредиенты на 1 порцию</div>
+    <div style="white-space:pre-wrap;font-size:14px">${escapeHtml(onePortionText || '—')}</div>
+
+    ${hasPlan ? `
+      <div class="form-section-title">Ингредиенты на ${stats.totalServings} порц. (по плану)</div>
+      <div style="white-space:pre-wrap;font-size:14px">${escapeHtml(scaledText)}</div>
+    ` : `
+      <div class="form-section-title">Ингредиенты на ${base} порц. (рецепт)</div>
+      <div style="white-space:pre-wrap;font-size:14px">${escapeHtml(recipe.ingText || '—')}</div>
+    `}
 
     <div class="form-section-title">Приготовление</div>
     <div style="white-space:pre-wrap;font-size:14px">${escapeHtml(recipe.instructions || '—')}</div>
