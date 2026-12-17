@@ -1,4 +1,4 @@
-import { loadState, initStateFromSeed } from './storage.js';
+import { loadState, initStateFromSeed, getTheme } from './storage.js';
 import * as seed from './seed.js';
 import { renderProductsTab } from './products.js';
 import { renderDishesTab } from './dishes.js';
@@ -7,7 +7,6 @@ import { renderShoppingTab } from './shopping.js';
 import { renderRecipesTab, openRecipeBySlug } from './recipes.js';
 import { renderSettingsTab } from './settings.js';
 import { runAutoSeedCheck } from './seedUpdate.js';
-import { loadState, initStateFromSeed, getTheme } from './storage.js';
 import { applyTheme } from './theme.js';
 
 const TABS = {
@@ -48,6 +47,8 @@ function init() {
     state = initStateFromSeed(seedData);
   }
 
+  applyTheme(getTheme());
+
   document.querySelectorAll('#app-nav button').forEach(btn => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
@@ -68,5 +69,4 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js')
       .catch(err => console.error('SW registration failed', err));
   });
-  applyTheme(getTheme());
 }
