@@ -158,11 +158,10 @@ function openProductForm(slug) {
         <label>Углеводы</label>
         <input id="f-carbs" class="input" type="number" step="1" value="${p.carbs100 ?? ''}">
       </div>
-      <div class="form-row" id="f-piece-row" style="${p.unit==='шт'?'':'display:none'}">
-        <label>Вес одной штуки, г</label>
+      <div class="form-row" id="f-piece-row">
+        <label>Вес одной штуки, г (для пересчёта шт ↔ кг)</label>
         <input id="f-piece" class="input" type="number" step="10" value="${p.pieceWeight ?? ''}">
       </div>
-    </div>
     <div class="form-row">
       <label>Заметка</label>
       <textarea id="f-note" class="input" rows="2">${escapeHtml(p.note||'')}</textarea>
@@ -195,10 +194,6 @@ function openProductForm(slug) {
         }
       },
     ],
-  });
-
-  content.querySelector('#f-unit').addEventListener('change', e => {
-    content.querySelector('#f-piece-row').style.display = e.target.value === 'шт' ? '' : 'none';
   });
 
   if (!isNew) {

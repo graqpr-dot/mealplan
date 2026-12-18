@@ -10,6 +10,7 @@ import { toast, openModal, closeModal, escapeHtml } from './ui.js';
 
 const DISH_TYPES = ['завтрак', 'обед', 'ужин', 'сладкое', 'перекус'];
 const UNITS = ['г', 'кг', 'мл', 'л', 'шт'];
+const UNIT_RE_SRC = 'килограмм[а-я]*|кг|грамм[а-я]*|гр|г|миллилитр[а-я]*|мл|литр[а-я]*|л|штук[а-я]*|шт\\.?|ст\\.?\\s*л\\.?|ч\\.?\\s*л\\.?|щепотк[а-я]*';
 
 let uiState = { search: '', type: '', onlyFromPlan: false };
 
@@ -32,7 +33,8 @@ function parseIngredientLine(line) {
     return { raw, name: raw.replace(/по\s+вкусу/i, '').trim(), qty: null, unit: '' };
   }
 
-  const m = raw.match(/(\d+(?:[.,]\d+)?)\s*(кг|гр|г|мл|л|шт|ст\.?\s*л\.?|ч\.?\s*л\.?|щепотк[аи])?/i);
+  const re = new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*(${UNIT_RE_SRC})?`, 'i');
+  const m = raw.match(re);
   let qty = null;
   let unit = '';
   let usedStr = '';
@@ -42,14 +44,14 @@ function parseIngredientLine(line) {
     usedStr = m[0];
     const u = (m[2] || '').toLowerCase();
     if (u) {
-      if (u.startsWith('кг')) unit = 'кг';
-      else if (u === 'г' || u.startsWith('гр')) unit = 'г';
-      else if (u === 'мл') unit = 'мл';
-      else if (u === 'л') unit = 'л';
-      else if (u === 'шт') unit = 'шт';
+      if (u.startsWith('кг') || u.startsWith('килограм')) unit = 'кг';
+      else if (u.startsWith('гр') || u.startsWith('грам') || u === 'г') unit = 'г';
+      else if (u.startsWith('мл') || u.startsWith('миллилитр')) unit = 'мл';
+      else if (u.startsWith('л') || u.startsWith('литр')) unit = 'л';
+      else if (u.startsWith('шт') || u.startsWith('штук')) unit = 'шт';
       else if (u.startsWith('ст')) { unit = 'г'; qty *= 15; }
       else if (u.startsWith('ч')) { unit = 'г'; qty *= 5; }
-      else if (u.startsWith('щепот')) { unit = 'г'; qty *= 1; }
+      else if (u.startsWith('щепотк')) { unit = 'г'; qty *= 1; }
     }
   }
 
@@ -232,7 +234,7 @@ function parseRecipeText(rawText) {
     }
 
     const looksLikeIngredient =
-      /(\d+(?:[.,]\d+)?)\s*(кг|гр|г|мл|л|шт|ст\.?\s*л\.?|ч\.?\s*л\.?|щепотк)/i.test(line) ||
+      new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*(${UNIT_RE_SRC})`, 'i').test(line) ||
       /по\s+вкусу/i.test(line);
 
     if (section === 'ingredients' || looksLikeIngredient) {

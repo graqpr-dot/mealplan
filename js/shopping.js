@@ -13,7 +13,9 @@ let uiState = { expanded: new Set() };
 function convertToBaseUnit(qty, fromUnit, product) {
   if (qty == null || isNaN(qty)) return null;
   const to = product.unit;
+
   if (fromUnit === to) return qty;
+
   if (to === 'кг' && fromUnit === 'г') return qty / 1000;
   if (to === 'г' && fromUnit === 'кг') return qty * 1000;
   if (to === 'л' && fromUnit === 'мл') return qty / 1000;
@@ -22,26 +24,59 @@ function convertToBaseUnit(qty, fromUnit, product) {
   if (to === 'кг' && fromUnit === 'л') return qty;
   if (to === 'л' && fromUnit === 'г') return qty / 1000;
   if (to === 'л' && fromUnit === 'кг') return qty;
+
+  // шт ↔ вес через pieceWeight (в граммах)
+  if (product.pieceWeight != null && product.pieceWeight > 0) {
+    let grams = null;
+    if (fromUnit === 'шт') grams = qty * product.pieceWeight;
+    else if (fromUnit === 'г') grams = qty;
+    else if (fromUnit === 'кг') grams = qty * 1000;
+
+    if (grams != null) {
+      if (to === 'г') return grams;
+      if (to === 'кг') return grams / 1000;
+      if (to === 'шт') return grams / product.pieceWeight;
+    }
+  }
+
   return null;
 }
 
-function formatQty(qty, unit) {
+function formatQty(qty, unit, product) {
   if (qty == null) return '—';
+
+  let base = '';
   if (unit === 'кг') {
-    if (qty < 1) return `${Math.round(qty * 1000)} г`;
-    return `${(Math.round(qty * 100) / 100).toString().replace('.', ',')} кг`;
+    base = qty < 1 ? `${Math.round(qty * 1000)} г`
+                   : `${(Math.round(qty * 100) / 100).toString().replace('.', ',')} кг`;
+  } else if (unit === 'л') {
+    base = qty < 1 ? `${Math.round(qty * 1000)} мл`
+                   : `${(Math.round(qty * 100) / 100).toString().replace('.', ',')} л`;
+  } else if (unit === 'г') {
+    base = `${Math.round(qty)} г`;
+  } else if (unit === 'мл') {
+    base = `${Math.round(qty)} мл`;
+  } else if (unit === 'шт') {
+    base = Number.isInteger(qty)
+      ? `${qty} шт`
+      : `${(Math.round(qty * 10) / 10).toString().replace('.', ',')} шт`;
+  } else {
+    base = `${qty} ${unit}`;
   }
-  if (unit === 'л') {
-    if (qty < 1) return `${Math.round(qty * 1000)} мл`;
-    return `${(Math.round(qty * 100) / 100).toString().replace('.', ',')} л`;
+
+  // Подсказка в штуках для весовых продуктов
+  if (product && product.pieceWeight > 0 && (unit === 'кг' || unit === 'г')) {
+    const grams = unit === 'кг' ? qty * 1000 : qty;
+    const pcs = grams / product.pieceWeight;
+    if (pcs >= 0.5) {
+      const pcsStr = Number.isInteger(Math.round(pcs * 10) / 10)
+        ? Math.round(pcs)
+        : (Math.round(pcs * 10) / 10).toString().replace('.', ',');
+      return `${base} (≈${pcsStr} шт)`;
+    }
   }
-  if (unit === 'г') return `${Math.round(qty)} г`;
-  if (unit === 'мл') return `${Math.round(qty)} мл`;
-  if (unit === 'шт') {
-    if (Number.isInteger(qty)) return `${qty} шт`;
-    return `${(Math.round(qty * 10) / 10).toString().replace('.', ',')} шт`;
-  }
-  return `${qty} ${unit}`;
+
+  return base;
 }
 
 function formatMoney(n) {
@@ -245,7 +280,7 @@ function renderRow(e, week, purchases) {
   let expandHtml = '';
   if (expanded) {
     const srcHtml = sources
-      .map(s => `<div class="src-row">${escapeHtml(s.dishName)} — ${DAY_SHORT[s.day]}, ${s.meal} — ${s.servings} порц. — ${formatQty(s.qty, product.unit)}</div>`)
+      .map(s => `<div class="src-row">${escapeHtml(s.dishName)} — ${DAY_SHORT[s.day]}, ${s.meal} — ${s.servings} порц. — ${formatQty(s.qty, product.unit, product)}
       .join('');
     expandHtml = `
       <div class="row-expand">
@@ -262,7 +297,7 @@ function renderRow(e, week, purchases) {
           <input type="checkbox" class="bought-check" ${bought ? 'checked' : ''}>
           <div class="row-title-wrap">
             <div class="row-title">${escapeHtml(product.name)}${atHome ? ' <span class="athome-badge">есть дома</span>' : ''}</div>
-            <div class="row-sub">${formatQty(qty, product.unit)}</div>
+            <div class="row-sub">${formatQty(qty, product.unit, product)}</div>
           </div>
           <button class="athome-btn ${atHome ? 'active' : ''}" title="Есть дома">🏠</button>
         </div>
