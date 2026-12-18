@@ -47,11 +47,13 @@ function formatQty(qty, unit, product) {
 
   let base = '';
   if (unit === 'кг') {
-    base = qty < 1 ? `${Math.round(qty * 1000)} г`
-                   : `${(Math.round(qty * 100) / 100).toString().replace('.', ',')} кг`;
+    base = qty < 1
+      ? `${Math.round(qty * 1000)} г`
+      : `${(Math.round(qty * 100) / 100).toString().replace('.', ',')} кг`;
   } else if (unit === 'л') {
-    base = qty < 1 ? `${Math.round(qty * 1000)} мл`
-                   : `${(Math.round(qty * 100) / 100).toString().replace('.', ',')} л`;
+    base = qty < 1
+      ? `${Math.round(qty * 1000)} мл`
+      : `${(Math.round(qty * 100) / 100).toString().replace('.', ',')} л`;
   } else if (unit === 'г') {
     base = `${Math.round(qty)} г`;
   } else if (unit === 'мл') {
@@ -69,9 +71,10 @@ function formatQty(qty, unit, product) {
     const grams = unit === 'кг' ? qty * 1000 : qty;
     const pcs = grams / product.pieceWeight;
     if (pcs >= 0.5) {
-      const pcsStr = Number.isInteger(Math.round(pcs * 10) / 10)
-        ? Math.round(pcs)
-        : (Math.round(pcs * 10) / 10).toString().replace('.', ',');
+      const rounded = Math.round(pcs * 10) / 10;
+      const pcsStr = Number.isInteger(rounded)
+        ? String(rounded)
+        : String(rounded).replace('.', ',');
       return `${base} (≈${pcsStr} шт)`;
     }
   }
@@ -280,7 +283,7 @@ function renderRow(e, week, purchases) {
   let expandHtml = '';
   if (expanded) {
     const srcHtml = sources
-      .map(s => `<div class="src-row">${escapeHtml(s.dishName)} — ${DAY_SHORT[s.day]}, ${s.meal} — ${s.servings} порц. — ${formatQty(s.qty, product.unit, product)}
+      .map(s => `<div class="src-row">${escapeHtml(s.dishName)} — ${DAY_SHORT[s.day]}, ${s.meal} — ${s.servings} порц. — ${formatQty(s.qty, product.unit, product)}</div>`)
       .join('');
     expandHtml = `
       <div class="row-expand">
